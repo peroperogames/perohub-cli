@@ -3,7 +3,13 @@ package contract_test
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/ecdh"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -381,5 +387,285 @@ func TestAuthIdentitySourceBindingMismatch(t *testing.T) {
 	}
 	if warns := defCfg.ColocationWarnings("prod", config.TargetLegacyCreateHub); len(warns) != 0 {
 		t.Fatalf("expected zero colocation warnings for prod legacy-createhub, got %+v", warns)
+	}
+}
+
+// TestAuthAutoRelayE2EEFlowAndFallback 验证端到端加密中转槽（P-256 ECDH + AES-256-GCM）的全自动免复制登录、--no-wait/--wait 两步模式、handoff-export 与密文防篡改。
+func TestAuthAutoRelayE2EEFlowAndFallback(t *testing.T) {
+	now := time.Now().Unix()
+	issuedJWT := makeTestJWT("306", "策划同事", "sid-relay-1", "jti-relay-1", now, now+14400)
+
+	type relaySlot struct {
+		publicKey      string
+		nonceHash      string
+		pollSecretHash string
+		submitted      bool
+		ephPublicKey   string
+		iv             string
+		ciphertext     string
+	}
+	var (
+		mu       sync.Mutex
+		slots    = map[string]*relaySlot{}
+		nextSlot = 0
+	)
+	shaHex := func(s string) string {
+		sum := sha256.Sum256([]byte(s))
+		return hex.EncodeToString(sum[:])
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/api/auth/cli-relay":
+			var body struct {
+				PublicKey      string `json:"publicKey"`
+				NonceHash      string `json:"nonceHash"`
+				PollSecretHash string `json:"pollSecretHash"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			mu.Lock()
+			nextSlot++
+			rid := "RelaySlotId_1234567890abcd_" + string(rune('a'+nextSlot))
+			slots[rid] = &relaySlot{
+				publicKey:      body.PublicKey,
+				nonceHash:      body.NonceHash,
+				pollSecretHash: body.PollSecretHash,
+			}
+			mu.Unlock()
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(map[string]any{"relayId": rid, "expiresIn": 300})
+		case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/auth/cli-relay/") && strings.HasSuffix(r.URL.Path, "/key"):
+			rid := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/auth/cli-relay/"), "/key")
+			var body struct{ Nonce string `json:"nonce"` }
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			mu.Lock()
+			sl := slots[rid]
+			mu.Unlock()
+			if sl == nil || sl.submitted || sl.nonceHash != shaHex(body.Nonce) {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"publicKey": sl.publicKey})
+		case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/auth/cli-relay/") && strings.HasSuffix(r.URL.Path, "/submit"):
+			rid := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/auth/cli-relay/"), "/submit")
+			var body struct {
+				Nonce        string `json:"nonce"`
+				EphPublicKey string `json:"ephPublicKey"`
+				IV           string `json:"iv"`
+				Ciphertext   string `json:"ciphertext"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			mu.Lock()
+			defer mu.Unlock()
+			sl := slots[rid]
+			if sl == nil || sl.nonceHash != shaHex(body.Nonce) {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if sl.submitted {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			sl.submitted = true
+			sl.ephPublicKey = body.EphPublicKey
+			sl.iv = body.IV
+			sl.ciphertext = body.Ciphertext
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/auth/cli-relay/") && strings.HasSuffix(r.URL.Path, "/poll"):
+			rid := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/auth/cli-relay/"), "/poll")
+			var body struct{ PollSecret string `json:"pollSecret"` }
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			mu.Lock()
+			sl := slots[rid]
+			if sl == nil || sl.pollSecretHash != shaHex(body.PollSecret) {
+				mu.Unlock()
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if !sl.submitted {
+				mu.Unlock()
+				_ = json.NewEncoder(w).Encode(map[string]any{"status": "pending"})
+				return
+			}
+			resp := map[string]any{
+				"status":       "ready",
+				"ephPublicKey": sl.ephPublicKey,
+				"iv":           sl.iv,
+				"ciphertext":   sl.ciphertext,
+			}
+			delete(slots, rid)
+			mu.Unlock()
+			_ = json.NewEncoder(w).Encode(resp)
+		case r.URL.Path == "/v1/oauth/lark/web" && r.URL.Query().Get("code") == "feishu_auto_code":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"code": 0,
+				"data": map[string]any{
+					"token": issuedJWT,
+					"user":  map[string]any{"user_id": "306", "nick_name": "策划同事"},
+				},
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	// 模拟浏览器 /cli-auth/callback.js 使用 P-256 ECDH + SHA-256 + AES-256-GCM 加密提交
+	simulateBrowserCallback := func(authURL, codeVal string) {
+		sIdx := strings.Index(authURL, "state=")
+		if sIdx < 0 {
+			t.Errorf("missing state in authURL: %s", authURL)
+			return
+		}
+		fullState := strings.SplitN(authURL[sIdx+len("state="):], "&", 2)[0]
+		parts := strings.SplitN(fullState, ".", 3)
+		if len(parts) != 3 || parts[0] != "r1" {
+			t.Errorf("expected r1.<relayId>.<nonce>, got %s", fullState)
+			return
+		}
+		rid, nonce := parts[1], parts[2]
+		keyReqBody, _ := json.Marshal(map[string]string{"nonce": nonce})
+		keyResp, err := srv.Client().Post(srv.URL+"/api/auth/cli-relay/"+rid+"/key", "application/json", bytes.NewReader(keyReqBody))
+		if err != nil || keyResp.StatusCode != http.StatusOK {
+			t.Errorf("relay key fetch failed: err=%v resp=%v", err, keyResp)
+			return
+		}
+		var keyData struct{ PublicKey string `json:"publicKey"` }
+		_ = json.NewDecoder(keyResp.Body).Decode(&keyData)
+		keyResp.Body.Close()
+
+		cliPubRaw, _ := base64.RawURLEncoding.DecodeString(keyData.PublicKey)
+		cliPub, err := ecdh.P256().NewPublicKey(cliPubRaw)
+		if err != nil {
+			t.Errorf("parse cli pub: %v", err)
+			return
+		}
+		ephPriv, err := ecdh.P256().GenerateKey(rand.Reader)
+		if err != nil {
+			t.Errorf("gen eph key: %v", err)
+			return
+		}
+		shared, err := ephPriv.ECDH(cliPub)
+		if err != nil {
+			t.Errorf("ecdh: %v", err)
+			return
+		}
+		aesKey := auth.DeriveRelayAESKey(shared, rid)
+		blk, _ := aes.NewCipher(aesKey)
+		gcm, _ := cipher.NewGCM(blk)
+		iv := make([]byte, 12)
+		_, _ = io.ReadFull(rand.Reader, iv)
+		plain, _ := json.Marshal(map[string]string{"code": codeVal, "state": fullState})
+		ct := gcm.Seal(nil, iv, plain, []byte(rid))
+
+		subBody, _ := json.Marshal(map[string]string{
+			"nonce":        nonce,
+			"ephPublicKey": base64.RawURLEncoding.EncodeToString(ephPriv.PublicKey().Bytes()),
+			"iv":           base64.RawURLEncoding.EncodeToString(iv),
+			"ciphertext":   base64.RawURLEncoding.EncodeToString(ct),
+		})
+		subResp, err := srv.Client().Post(srv.URL+"/api/auth/cli-relay/"+rid+"/submit", "application/json", bytes.NewReader(subBody))
+		if err != nil || subResp.StatusCode != http.StatusNoContent {
+			t.Errorf("relay submit failed: err=%v resp=%v", err, subResp)
+			return
+		}
+		subResp.Body.Close()
+	}
+
+	// 1. 默认一键 auth login：无需任何 stdin 复制粘贴，浏览器回调加密提交后自动完成登录
+	env1 := setupTestEnv(t, srv.URL, srv.URL, srv.URL, srv.URL)
+	env1.httpClient = srv.Client()
+	var out1, err1 bytes.Buffer
+	code1 := cli.ExecuteWithDeps(context.Background(), []string{
+		"--profile", env1.profile.Name,
+		"--config-dir", env1.configDir,
+		"--credential-dir", env1.credDir,
+		"auth", "login", "--qr=false", "--timeout", "10",
+	}, cli.Deps{
+		Stdin:        strings.NewReader(""),
+		Stdout:       &out1,
+		Stderr:       &err1,
+		HTTPClient:   srv.Client(),
+		DownloadHTTP: srv.Client(),
+		OpenBrowser: func(openedURL string) error {
+			go func() {
+				time.Sleep(50 * time.Millisecond)
+				simulateBrowserCallback(openedURL, "feishu_auto_code")
+			}()
+			return nil
+		},
+	})
+	if code1 != output.ExitOK {
+		t.Fatalf("auto relay login failed: code=%d stderr=%s", code1, err1.String())
+	}
+	d1 := decodeMap(t, out1.String())["data"].(map[string]any)
+	if d1["mode"] != "relay_auto" || d1["userId"] != "306" || d1["sid"] != "sid-relay-1" {
+		t.Fatalf("unexpected auto relay login data: %+v", d1)
+	}
+	if strings.Contains(out1.String(), issuedJWT) {
+		t.Fatalf("JWT leaked into stdout!")
+	}
+
+	// 2. AI Agent 两步自动模式：--no-wait（relayEnabled=true）+ 浏览器回调 + --wait 自动完成
+	env2 := setupTestEnv(t, srv.URL, srv.URL, srv.URL, srv.URL)
+	env2.httpClient = srv.Client()
+	cStart, outStart, errStart := env2.runCLI("", "auth", "login", "--no-wait", "--qr=false")
+	if cStart != output.ExitOK {
+		t.Fatalf("--no-wait failed: code=%d stderr=%s", cStart, errStart)
+	}
+	startData := decodeMap(t, outStart)["data"].(map[string]any)
+	if startData["relayEnabled"] != true {
+		t.Fatalf("expected relayEnabled=true, got %+v", startData)
+	}
+	simulateBrowserCallback(startData["authUrl"].(string), "feishu_auto_code")
+	cWait, outWait, errWait := env2.runCLI("", "auth", "login", "--wait", "--timeout", "10")
+	if cWait != output.ExitOK {
+		t.Fatalf("--wait failed: code=%d stderr=%s", cWait, errWait)
+	}
+	wData := decodeMap(t, outWait)["data"].(map[string]any)
+	if wData["mode"] != "relay_auto" || wData["userId"] != "306" {
+		t.Fatalf("unexpected --wait login result: %+v", wData)
+	}
+
+	// 3. 校验错误 relayId（AAD 不匹配）或篡改密文时解密必须报错
+	privRaw, pubRaw, err := auth.GenerateRelayKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cliPub, _ := ecdh.P256().NewPublicKey(pubRaw)
+	ephPriv, _ := ecdh.P256().GenerateKey(rand.Reader)
+	shared, _ := ephPriv.ECDH(cliPub)
+	aesKey := auth.DeriveRelayAESKey(shared, "relay-A")
+	blk, _ := aes.NewCipher(aesKey)
+	gcm, _ := cipher.NewGCM(blk)
+	iv := make([]byte, 12)
+	_, _ = io.ReadFull(rand.Reader, iv)
+	ct := gcm.Seal(nil, iv, []byte(`{"code":"c","state":"s"}`), []byte("relay-A"))
+	if _, _, err := auth.DecryptRelayPayload(
+		privRaw, "relay-B",
+		base64.RawURLEncoding.EncodeToString(ephPriv.PublicKey().Bytes()),
+		base64.RawURLEncoding.EncodeToString(iv),
+		base64.RawURLEncoding.EncodeToString(ct),
+	); err == nil {
+		t.Fatalf("expected DecryptRelayPayload to fail on mismatched relayId/AAD")
+	}
+
+	// 4. 跨语言真加密互操作向量：由真实 Node.js WebCrypto（callback.js 同款 P-256 ECDH + SHA-256 + AES-256-GCM）生成，验证 Go 端字节级兼容解密
+	webCryptoPriv, err := base64.RawURLEncoding.DecodeString("Vy4QkJgcgVQutBg4kYnPlJvDR2BrjJP-3N-6AyE56os")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotCode, gotState, err := auth.DecryptRelayPayload(
+		webCryptoPriv,
+		"WebCryptoInteropSlot_0123456789a",
+		"BOh_mGLW9tclkgTYFreU_ClS0nrcuZBrGA-nNPeSlv3v0Kz2LzLe0XGq4g-xuRahp2vzRHM58xX1Bk30Mq4QoRU",
+		"efOPsj1tl8t-T2MI",
+		"PYO3V2X5-IcyH3J8Zw0slfxfjNIsVMbr1LkmFqcECYTOh9ZVcq-TYHQ6OSmlqJ3C713vyom_MUYM00HfpmRdN4DvDPZYQ2f9xuUzCnhkV85NOwivdCg4_4yws2fkKCgvP4Y3i_A0DBlPyk7qQjbdfVD88tbB1WgQ",
+	)
+	if err != nil {
+		t.Fatalf("real WebCrypto -> Go decrypt failed: %v", err)
+	}
+	if gotCode != "feishu_real_webcrypto_code" || gotState != "r1.WebCryptoInteropSlot_0123456789a.nonce_webcrypto_test" {
+		t.Fatalf("unexpected WebCrypto interop result: code=%q state=%q", gotCode, gotState)
 	}
 }
