@@ -80,7 +80,8 @@ type ContextState struct {
 }
 
 // DefaultConfig 返回已基于 2026-12-28 实测公开配置初始化的默认配置。
-// 注意：测试与生产 Task 当前均指向 api.admin.dev.peropero.net，写测试必须另行通过 Target Allowlist Fixture 隔离。
+// 注意：过渡期内 prod 与 test 的 pero-user 及旧模块（CreateHub/Task/Music）均暂指向 api.admin.dev.peropero.net，
+// 写测试必须另行通过 Target Allowlist Fixture 隔离；待正式身份服务切流后运行 config discover --profile prod --pin 切换。
 func DefaultConfig() *Config {
 	return &Config{
 		SchemaVersion: 1,
@@ -94,9 +95,9 @@ func DefaultConfig() *Config {
 				RemoteCallbackURL:      DefaultProdHostOrigin + "/cli-auth/callback",
 				DeployedModules:        []string{"admin", "createhub", "data", "resource", "task"},
 				ServiceBases: map[string]string{
-					string(TargetLegacyCreateHub): "https://api.admin.peropero.net/services/perohub/api",
+					string(TargetLegacyCreateHub): "https://api.admin.dev.peropero.net/services/perohub/api",
 					string(TargetLegacyTask):      "https://api.admin.dev.peropero.net/services/perohub/api",
-					string(TargetLegacyMusic):     "https://api.admin.peropero.net/services/perohub/api",
+					string(TargetLegacyMusic):     "https://api.admin.dev.peropero.net/services/perohub/api",
 				},
 				AllowedDownloadHosts: []string{
 					"peropero.net",

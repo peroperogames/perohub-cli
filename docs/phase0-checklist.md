@@ -14,7 +14,7 @@
 - [x] **3. 线上实况只读探活（使用授权验收账号）**
   - [x] 已在 `test` 与 `prod` 执行 `perohub-cli config discover`，核对 `pero_user_url`、已部署模块列表与仓外 `API_BASE`。
   - [x] 已实测验证测试服 CreateHub CDN（`perohub-eo.peropero.net`，命中 `peropero.net` 白名单）无 Bearer 直连下载、下载审计上报及二次增量跳过。
-  - [ ] **生产身份切流跟进（外部运维阻塞项）**：2026-12-28 实测 `perohub.peropero.net/api/auth/config` 的 `pero_user_url` 仍处于过渡配置（指向 `https://api.admin.dev.peropero.net/user`），因此生产 `prod` 登录获得的 dev JWT 访问生产 CreateHub（`https://api.admin.peropero.net/services/perohub/api`）会返回 HTTP 401（CLI 已通过 `module_server_refused` 保护不误清本地凭证）。待生产 `pero-user` 切流后，须重跑 `perohub-cli config discover --profile prod --pin` 并回归生产 CreateHub 只读链路。
+  - [ ] **生产身份切流跟进（外部运维过渡项）**：2026-12-28 实测 `perohub.peropero.net/api/auth/config` 的 `pero_user_url` 仍处于过渡配置（指向 `https://api.admin.dev.peropero.net/user`）。为确保 `--profile prod` 开箱即可调用 CreateHub/Music，`perohub-cli` 默认 `prod` 配置已暂将 `legacy-createhub` / `legacy-music` 统一对齐到 `https://api.admin.dev.peropero.net/services/perohub/api`（与当前 `pero-user` 同源，并发出 `shared_endpoint_colocation` 提示）。待生产 `pero-user` 正式切流至 `https://api.admin.peropero.net/user` 后，须重跑 `perohub-cli config discover --profile prod --pin` 并回归生产 CreateHub 链路。
 - [ ] **4. 实境验收夹具（Target Allowlist Fixture）**
   - [x] L2 只读探活与测试服小文件拉取已实测通过（未触发异常下载预警）。
   - [ ] L3 实境写 E2E（Admin 测试服发道具 / CreateHub 沙盒目录写闭环）：须通过 `PEROHUB_E2E_FIXTURE` 锁定已核实隔离的 `allowedHostOrigin`（`https://test-perohub.peropero.net`）、`allowedServiceBaseURL`、`allowedProjectId`、`allowedAccountUserId`、`allowedEnvironmentId`（核实 `production == false`）、`allowedPosId`、`allowedTestPlayerId` 后执行。

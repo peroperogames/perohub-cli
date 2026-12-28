@@ -19,7 +19,7 @@ description: Perohub CLI 必读底座规范：认证登录（独立静态回执�
 ## 2. 环境与共址意识（重要）
 
 - `--profile` 仅表示 Perohub 宿主入口（`prod` / `test` / `local`），**不代表底层旧模块天然隔离**：
-  - 当前 `prod` 与 `test` 的 **Task 服务** 和 **`pero-user`** 共用同一地址；`CreateHub` 已按环境分开。
+  - 过渡期内 `prod` 与 `test` 的 **`pero-user`** 以及旧模块（**CreateHub / Task / Music**）默认均指向 `api.admin.dev.peropero.net` 以保持身份签发与验票一致；待正式 `pero-user` 切流后再通过 `config discover --profile prod --pin` 切回正式地址。
   - 若输出信封 `warnings` 中出现 `shared_endpoint_colocation`，必须提醒用户当前模块与其他环境共址。
 - 刷新端点配置请用 `perohub-cli config discover --profile <name>`（只静态解析 `export const API_BASE` 声明，绝不执行远端 JS）；地址发生漂移时须人工核对后再追加 `--pin`。
 
