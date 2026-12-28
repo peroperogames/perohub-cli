@@ -15,6 +15,9 @@ esac
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SRC="${PEROHUB_CLI_SRC:-$REPO_ROOT/dist/perohub-cli-${OS}-${ARCH}}"
+if [ ! -f "$SRC" ] && [ -f "$REPO_ROOT/perohub-cli" ]; then
+  SRC="$REPO_ROOT/perohub-cli"
+fi
 if [ ! -f "$SRC" ] && [ -f "$REPO_ROOT/bin/perohub-cli" ]; then
   SRC="$REPO_ROOT/bin/perohub-cli"
 fi

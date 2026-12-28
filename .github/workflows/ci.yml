@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify catalog and risk annotations (schema-sync)
+        run: go run ./tools/schema-sync -perohub-repo="" -legacy-repo=""
+
+      - name: Run contract, AST security guard, naming and E2E guard tests
+        run: go test -v -race ./internal/... ./tests/contract/... ./tests/cli_e2e/...
+
+      - name: Cross-compile all 5 release targets
+        run: make dist VERSION="${GITHUB_SHA::8}"

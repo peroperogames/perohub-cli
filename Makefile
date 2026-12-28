@@ -1,5 +1,5 @@
-GO ?= /usr/local/go/bin/go
-VERSION ?= 0.1.0-mvp
+GO ?= $(shell command -v go 2>/dev/null || echo /usr/local/go/bin/go)
+VERSION ?= 0.1.0
 LDFLAGS := -s -w -X github.com/peroperogames/perohub-cli/internal/cli.Version=$(VERSION)
 
 .PHONY: build test schema-sync verify dist clean

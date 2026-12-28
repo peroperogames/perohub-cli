@@ -10,7 +10,13 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Split-Path -Parent $ScriptDir
 
 if ([string]::IsNullOrWhiteSpace($SourceBinary)) {
-  $SourceBinary = Join-Path $RepoRoot "dist\perohub-cli-windows-amd64.exe"
+  $Candidate1 = Join-Path $RepoRoot "perohub-cli.exe"
+  $Candidate2 = Join-Path $RepoRoot "dist\perohub-cli-windows-amd64.exe"
+  if (Test-Path $Candidate1) {
+    $SourceBinary = $Candidate1
+  } else {
+    $SourceBinary = $Candidate2
+  }
 }
 if (-not (Test-Path $SourceBinary)) {
   throw "未找到 Windows 二进制文件: $SourceBinary（请先构建或传入 -SourceBinary）"

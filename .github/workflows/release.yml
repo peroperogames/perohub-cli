@@ -1,0 +1,107 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag || github.ref_name }}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
+            echo "Invalid release tag: $TAG" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Run pre-release verification
+        run: |
+          set -euo pipefail
+          go run ./tools/schema-sync -perohub-repo="" -legacy-repo=""
+          go test -v -race ./internal/... ./tests/contract/... ./tests/cli_e2e/...
+
+      - name: Build and package 5 platform archives
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.meta.outputs.version }}"
+          TAG="${{ steps.meta.outputs.tag }}"
+          make dist VERSION="$VERSION"
+
+          mkdir -p release-assets
+          cp dist/perohub-cli-* release-assets/
+          cp scripts/install.sh scripts/install.ps1 docs/quickstart-non-tech.md release-assets/
+
+          for target in darwin-arm64 darwin-amd64 linux-amd64 linux-arm64; do
+            stage="stage/perohub-cli-${TAG}-${target}"
+            mkdir -p "$stage/scripts" "$stage/docs"
+            cp "dist/perohub-cli-${target}" "$stage/perohub-cli"
+            chmod 0755 "$stage/perohub-cli"
+            cp scripts/install.sh "$stage/scripts/install.sh"
+            chmod 0755 "$stage/scripts/install.sh"
+            cp docs/quickstart-non-tech.md "$stage/docs/quickstart-non-tech.md"
+            tar -C stage -czf "release-assets/perohub-cli-${TAG}-${target}.tar.gz" "perohub-cli-${TAG}-${target}"
+          done
+
+          win_stage="stage/perohub-cli-${TAG}-windows-amd64"
+          mkdir -p "$win_stage/scripts" "$win_stage/docs"
+          cp dist/perohub-cli-windows-amd64.exe "$win_stage/perohub-cli.exe"
+          cp scripts/install.ps1 "$win_stage/scripts/install.ps1"
+          cp docs/quickstart-non-tech.md "$win_stage/docs/quickstart-non-tech.md"
+          (cd stage && zip -qr "../release-assets/perohub-cli-${TAG}-windows-amd64.zip" "perohub-cli-${TAG}-windows-amd64")
+
+          (cd release-assets && sha256sum perohub-cli-* install.sh install.ps1 > SHA256SUMS.txt)
+          ls -lh release-assets/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.meta.outputs.tag }}"
+          cat > release-notes.md <<'EOF'
+          ## Perohub CLI 发布包
+
+          面向 AI Agent 与策划、美术、运营同事的 Perohub 单二进制命令行工具及 10 个内置 `perohub-*` Skills。
+
+          ### 亮点
+          - **独立 CLI OAuth 会话**：支持本机固定回环与远程 OpenChamber 静态回执（`/cli-auth/callback`），内置 Unix/Windows 跨进程续期锁、OS 密钥链/DPAPI 保护与共享宿主机多账号隔离。
+          - **编译期不可绕过安全门禁**：统一 JSON/Table 输出契约与退出码（`0/1/2/3/4/10`）、Preview-Bound `confirmToken` 确认与生产写硬锁。
+          - **全量 CreateHub 197 条接口覆盖** + `assets`/`task`/`admin`/`data`/`partner`/`music`/`hr`/`finance`/`host` 业务域与 multipart 上传支持。
+
+          ### 快速安装
+          - **macOS / Linux**：解压对应平台 `.tar.gz`，执行 `./scripts/install.sh`
+          - **Windows**：解压 `windows-amd64.zip`，执行 `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1`
+          - 完整使用指引见附件 `quickstart-non-tech.md`；完整性校验见 `SHA256SUMS.txt`。
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* --title "$TAG" --notes-file release-notes.md
+          fi
