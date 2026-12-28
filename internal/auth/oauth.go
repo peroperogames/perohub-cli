@@ -141,7 +141,7 @@ func (m *Manager) ExchangeLarkCode(ctx context.Context, profile config.Profile, 
 	}
 	if resp.StatusCode != http.StatusOK || env.Code != 0 || strings.TrimSpace(env.Data.Token) == "" {
 		return nil, output.NewError(output.ExitAuth, "authentication", "oauth_exchange_rejected",
-			fmt.Sprintf("身份服务拒绝换码（HTTP %d，code=%d，reason=%s）", resp.StatusCode, env.Code, env.Reason),
+			fmt.Sprintf("身份服务拒绝换码（HTTP %d，code=%d，reason=%s，msg=%s）", resp.StatusCode, env.Code, env.Reason, env.Msg),
 			"请确认授权码未过期且未被重复使用，然后重新发起登录")
 	}
 
