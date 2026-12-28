@@ -15,35 +15,41 @@
 
 ## 快速开始
 
-### 1. 直接下载发布包（推荐团队成员使用）
+### 1. 一句话让 AI Agent 自动安装（推荐）
 
-从 [GitHub Releases](https://github.com/peroperogames/perohub-cli/releases/latest) 下载对应平台压缩包（完整性校验见同页 `SHA256SUMS.txt`）：
+直接把下面这句话发给你的 AI Agent（Codex / Claude / Antigravity 等）：
 
-- **macOS / Linux**：解压 `perohub-cli-<tag>-<os>-<arch>.tar.gz` 后在解压目录执行：
+> 帮我安装 Perohub CLI：https://raw.githubusercontent.com/peroperogames/perohub-cli/main/docs/install.md
+
+也可以直接在终端一行安装（自动拉取最新 Release、校验 SHA-256 并同步全部 10 个 `perohub-*` Skills）：
+
+- **macOS / Linux**：
   ```bash
-  ./scripts/install.sh
+  curl -fsSL https://raw.githubusercontent.com/peroperogames/perohub-cli/main/scripts/install-remote.sh | bash
   ```
-- **Windows**：解压 `perohub-cli-<tag>-windows-amd64.zip` 后在解压目录执行：
+- **Windows (PowerShell)**：
   ```powershell
-  powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+  irm https://raw.githubusercontent.com/peroperogames/perohub-cli/main/scripts/install-remote.ps1 | iex
   ```
 
-安装脚本会自动把 `perohub-cli` 安装到 PATH 目录，并同步全部 10 个内置 `perohub-*` Skills（不覆盖其他外部技能）。
+### 2. 手动下载 Release 压缩包
 
-### 2. 从源码构建与安装（开发者）
+从 [GitHub Releases](https://github.com/peroperogames/perohub-cli/releases/latest) 下载对应平台压缩包（完整性校验见同页 `SHA256SUMS.txt`），解压后执行 `./scripts/install.sh`（macOS / Linux）或 `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1`（Windows）。
+
+### 3. 从源码构建与安装（开发者）
 
 ```bash
 # 校验 schema-sync、运行全量 -race 测试并构建当前平台二进制（bin/perohub-cli）
 make verify
 
 # 或交叉编译全平台产物（dist/）
-make dist VERSION=0.1.1
+make dist VERSION=0.1.2
 
 # 安装最新构建的二进制并同步 10 个内置 perohub-* Skills
 ./scripts/install.sh
 ```
 
-### 3. 登录使用
+### 4. 登录使用
 
 ```bash
 # 本机终端交互登录（自动打开浏览器授权，从 /cli-auth/callback 复制一次性回执粘贴回终端）
@@ -54,6 +60,7 @@ perohub-cli auth login --no-wait
 ```
 
 更多指引：
-- 策划 / 美术 / 运营速查卡：[docs/quickstart-non-tech.md](docs/quickstart-non-tech.md)
+- AI Agent 极简安装指南：[docs/install.md](docs/install.md)
+- 策划 / 美术 / 运营速查卡：[docs/quickstart.md](docs/quickstart.md)
 - Phase 0 前置运维核实清单：[docs/phase0-checklist.md](docs/phase0-checklist.md)
 - 远程独立静态回执页（符合 `perohub-web` CSP `script-src 'self'`）：[docs/cli-auth/callback.html](docs/cli-auth/callback.html)、[docs/cli-auth/callback.js](docs/cli-auth/callback.js)、[docs/cli-auth/nginx-snippet.conf](docs/cli-auth/nginx-snippet.conf)
