@@ -43,7 +43,7 @@
 make verify
 
 # 或交叉编译全平台产物（dist/）
-make dist VERSION=0.1.2
+make dist VERSION=0.1.3
 
 # 安装最新构建的二进制并同步 10 个内置 perohub-* Skills
 ./scripts/install.sh

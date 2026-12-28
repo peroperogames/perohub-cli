@@ -5,7 +5,7 @@ description: Perohub 项目任务排期查询、任务详情查看与前置依�
 
 # Perohub 任务查询与依赖卡点分析（perohub-task）
 
-> 调用前请确保已遵循 `perohub-shared` 规范。注意：生产与测试 Task 当前共址于 `api.admin.dev.peropero.net`，**MVP v1 仅开放只读查询，禁止写操作**。
+> 调用前请确保已遵循 `perohub-shared` 规范。**MVP v1 仅开放只读查询，禁止写操作**（注：若生产旧服务 `api.admin.peropero.net/services/perohub/api` 尚未部署 Task 路由而返回 404，可改用 `--profile test` 查询）。
 
 ## 1. 高频命令
 

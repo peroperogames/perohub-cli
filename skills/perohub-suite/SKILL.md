@@ -29,6 +29,6 @@ description: Perohub 聚合能力路由入口：当用户提到 Perohub、拉取
 
 ## 明确安全边界
 
-- **Task 域**：继续保持只读（生产与测试 Task 当前共址于 `api.admin.dev.peropero.net`），待拆分测试库或建立隔离沙盒项目后再开放写入。
+- **Task 域**：MVP v1 保持只读，待正式旧服务完整部署 Task 且建立隔离沙盒测试项目后再开放写入。
 - **Admin 域**：硬关闭一切生产环境写操作（`production == true`），仅开放只读查询与测试服发道具（`admin +grant`）完整闭环。
 - **非 UI 开发规范**：如用户要开发 Perohub 前端组件或 `@peroperogames/ui`，请使用独立仓库中的 `perohub-ui-workflow`，不要与本套业务操作技能混淆。
