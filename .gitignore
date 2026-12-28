@@ -1,7 +1,7 @@
 /bin/
 /dist/
-perohub-cli
-perohub-cli.exe
+/perohub-cli
+/perohub-cli.exe
 *.test
 *.out
 coverage.txt
