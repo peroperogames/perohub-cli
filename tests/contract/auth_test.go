@@ -365,11 +365,21 @@ func TestAuthIdentitySourceBindingMismatch(t *testing.T) {
 		t.Fatalf("expected non-loopback HTTP URL to be rejected")
 	}
 
-	// 校验默认 prod/test 配置均使用 Perohub 同一飞书应用与独立 /cli-auth/callback 回执页
+	// 校验默认 prod/test 配置均使用 Perohub 同一飞书应用、独立 /cli-auth/callback 回执页且生产与测试身份/旧服务已分离
 	defCfg := config.DefaultConfig()
 	if defCfg.Profiles["prod"].FeishuAppID != config.DefaultFeishuAppID ||
+		defCfg.Profiles["prod"].PeroUserURL != "https://api.admin.peropero.net/user" ||
+		defCfg.Profiles["prod"].ServiceBases[string(config.TargetLegacyCreateHub)] != "https://api.admin.peropero.net/services/perohub/api" ||
+		defCfg.Profiles["prod"].ServiceBases[string(config.TargetLegacyTask)] != "https://api.admin.peropero.net/services/perohub/api" ||
 		defCfg.Profiles["prod"].RemoteCallbackURL != "https://perohub.peropero.net/cli-auth/callback" ||
+		defCfg.Profiles["test"].PeroUserURL != "https://api.admin.dev.peropero.net/user" ||
 		defCfg.Profiles["test"].RemoteCallbackURL != "https://test-perohub.peropero.net/cli-auth/callback" {
-		t.Fatalf("unexpected default Feishu app / remote callback config: %+v", defCfg.Profiles)
+		t.Fatalf("unexpected default Feishu app / identity / remote callback config: %+v", defCfg.Profiles)
+	}
+	if warns := defCfg.ColocationWarnings("prod", config.TargetLegacyTask); len(warns) != 0 {
+		t.Fatalf("expected zero colocation warnings for prod legacy-task after cutover, got %+v", warns)
+	}
+	if warns := defCfg.ColocationWarnings("prod", config.TargetLegacyCreateHub); len(warns) != 0 {
+		t.Fatalf("expected zero colocation warnings for prod legacy-createhub, got %+v", warns)
 	}
 }

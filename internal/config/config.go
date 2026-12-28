@@ -79,8 +79,8 @@ type ContextState struct {
 	DefaultModule  string `json:"defaultModule,omitempty"`
 }
 
-// DefaultConfig 返回已基于 2026-12-28 实测公开配置初始化的默认配置。
-// 注意：测试与生产 Task 当前均指向 api.admin.dev.peropero.net，写测试必须另行通过 Target Allowlist Fixture 隔离。
+// DefaultConfig 返回已基于 2026-12-28 生产切流（perohub v0.0.655）实测公开配置初始化的默认配置。
+// 生产（prod）与测试（test）的身份服务及旧模块基地址均已隔离；写测试仍须通过 Target Allowlist Fixture 锁定隔离夹具。
 func DefaultConfig() *Config {
 	return &Config{
 		SchemaVersion: 1,
@@ -88,14 +88,14 @@ func DefaultConfig() *Config {
 			"prod": {
 				Name:                   "prod",
 				HostWebOrigin:          DefaultProdHostOrigin,
-				PeroUserURL:            "https://api.admin.dev.peropero.net/user",
+				PeroUserURL:            "https://api.admin.peropero.net/user",
 				FeishuAppID:            DefaultFeishuAppID,
 				FeishuAuthorizationURL: DefaultFeishuAuthURL,
 				RemoteCallbackURL:      DefaultProdHostOrigin + "/cli-auth/callback",
 				DeployedModules:        []string{"admin", "createhub", "data", "resource", "task"},
 				ServiceBases: map[string]string{
 					string(TargetLegacyCreateHub): "https://api.admin.peropero.net/services/perohub/api",
-					string(TargetLegacyTask):      "https://api.admin.dev.peropero.net/services/perohub/api",
+					string(TargetLegacyTask):      "https://api.admin.peropero.net/services/perohub/api",
 					string(TargetLegacyMusic):     "https://api.admin.peropero.net/services/perohub/api",
 				},
 				AllowedDownloadHosts: []string{
