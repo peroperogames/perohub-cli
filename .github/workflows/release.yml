@@ -55,7 +55,7 @@ jobs:
 
           mkdir -p release-assets
           cp dist/perohub-cli-* release-assets/
-          cp scripts/install.sh scripts/install.ps1 docs/quickstart-non-tech.md release-assets/
+          cp scripts/install.sh scripts/install.ps1 scripts/install-remote.sh scripts/install-remote.ps1 docs/install.md docs/quickstart.md release-assets/
 
           for target in darwin-arm64 darwin-amd64 linux-amd64 linux-arm64; do
             stage="stage/perohub-cli-${TAG}-${target}"
@@ -64,7 +64,7 @@ jobs:
             chmod 0755 "$stage/perohub-cli"
             cp scripts/install.sh "$stage/scripts/install.sh"
             chmod 0755 "$stage/scripts/install.sh"
-            cp docs/quickstart-non-tech.md "$stage/docs/quickstart-non-tech.md"
+            cp docs/quickstart.md "$stage/docs/quickstart.md"
             tar -C stage -czf "release-assets/perohub-cli-${TAG}-${target}.tar.gz" "perohub-cli-${TAG}-${target}"
           done
 
@@ -72,10 +72,10 @@ jobs:
           mkdir -p "$win_stage/scripts" "$win_stage/docs"
           cp dist/perohub-cli-windows-amd64.exe "$win_stage/perohub-cli.exe"
           cp scripts/install.ps1 "$win_stage/scripts/install.ps1"
-          cp docs/quickstart-non-tech.md "$win_stage/docs/quickstart-non-tech.md"
+          cp docs/quickstart.md "$win_stage/docs/quickstart.md"
           (cd stage && zip -qr "../release-assets/perohub-cli-${TAG}-windows-amd64.zip" "perohub-cli-${TAG}-windows-amd64")
 
-          (cd release-assets && sha256sum perohub-cli-* install.sh install.ps1 > SHA256SUMS.txt)
+          (cd release-assets && sha256sum perohub-cli-* install.sh install.ps1 install-remote.sh install-remote.ps1 > SHA256SUMS.txt)
           ls -lh release-assets/
 
       - name: Publish GitHub Release
@@ -95,9 +95,10 @@ jobs:
           - **全量 CreateHub 197 条接口覆盖** + `assets`/`task`/`admin`/`data`/`partner`/`music`/`hr`/`finance`/`host` 业务域与 multipart 上传支持。
 
           ### 快速安装
-          - **macOS / Linux**：解压对应平台 `.tar.gz`，执行 `./scripts/install.sh`
-          - **Windows**：解压 `windows-amd64.zip`，执行 `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1`
-          - 完整使用指引见附件 `quickstart-non-tech.md`；完整性校验见 `SHA256SUMS.txt`。
+          - **一句话让 AI Agent 自动安装**：`帮我安装 Perohub CLI：https://raw.githubusercontent.com/peroperogames/perohub-cli/main/docs/install.md`
+          - **macOS / Linux 一行安装**：`curl -fsSL https://raw.githubusercontent.com/peroperogames/perohub-cli/main/scripts/install-remote.sh | bash`
+          - **Windows (PowerShell) 一行安装**：`irm https://raw.githubusercontent.com/peroperogames/perohub-cli/main/scripts/install-remote.ps1 | iex`
+          - 或下载对应平台压缩包解压执行本地安装脚本；完整使用指引见附件 `quickstart.md`，完整性校验见 `SHA256SUMS.txt`。
           EOF
 
           if gh release view "$TAG" >/dev/null 2>&1; then
