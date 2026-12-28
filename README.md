@@ -1,6 +1,6 @@
 # perohub-cli
 
-面向 AI Agent（OpenChamber / Claude / Antigravity）与策划、美术、运营同事的 **Perohub** 命令行工具及配套 `perohub-*` Skills。
+面向 AI Agent（Codex / Claude / Antigravity）与策划、美术、运营同事的 **Perohub** 命令行工具及配套 `perohub-*` Skills。
 
 ## 核心特性
 
@@ -49,7 +49,7 @@ make dist VERSION=0.1.1
 # 本机终端交互登录（自动打开浏览器授权，从 /cli-auth/callback 复制一次性回执粘贴回终端）
 perohub-cli auth login
 
-# 远程 OpenChamber / AI Agent 两步授权（输出授权链接与二维码，随后 --complete-stdin 提交回执）
+# 远程 Codex / AI Agent 两步授权（输出授权链接与二维码，随后 --complete-stdin 提交回执）
 perohub-cli auth login --no-wait
 ```
 
