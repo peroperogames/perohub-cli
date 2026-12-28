@@ -269,13 +269,15 @@ func newAPICmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 	var (
 		paramsRaw    []string
 		queriesRaw   []string
+		formsRaw     []string
+		filesRaw     []string
 		dataRaw      string
 		dryRun       bool
 		confirmToken string
 	)
 	cmd := &cobra.Command{
 		Use:   "api <operationId>",
-		Short: "调用安全注册表中已登记的原子操作（禁止任意路径裸调，全量受风险门禁保护）",
+		Short: "调用安全注册表中已登记的原子操作（支持 JSON 与 multipart 上传，禁止任意路径裸调，全量受风险门禁保护）",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := loadRuntime(deps, flags)
@@ -298,9 +300,35 @@ func newAPICmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			formFields, err := parseKeyValuePairs(formsRaw)
+			if err != nil {
+				return err
+			}
+			formFiles, err := parseKeyValuePairs(filesRaw)
+			if err != nil {
+				return err
+			}
 			body, err := readJSONInput(dataRaw, deps.Stdin)
 			if err != nil {
 				return err
+			}
+
+			// 若仅传 --confirm <token>，自动恢复预览阶段锁定的全部参数与文件绑定（校验签名、TTL、文件哈希未篡改）
+			if strings.TrimSpace(confirmToken) != "" && !dryRun &&
+				len(pathParams) == 0 && len(queryParams) == 0 && body == nil && len(formFields) == 0 && len(formFiles) == 0 {
+				stored, sErr := rt.confirmStore.LoadAndVerify(confirmToken)
+				if sErr != nil {
+					return sErr
+				}
+				if stored.OperationID != opID {
+					return output.NewError(output.ExitValidation, "validation", "confirm_operation_mismatch",
+						fmt.Sprintf("确认凭据绑定的是操作 %q，不能用于 %q", stored.OperationID, opID), "")
+				}
+				pathParams = stored.PathParams
+				queryParams = stored.QueryParams
+				body = stored.Body
+				formFields = stored.FormFields
+				formFiles = stored.FormFiles
 			}
 
 			res, err := rt.exec.Invoke(cmd.Context(), executor.Request{
@@ -308,6 +336,8 @@ func newAPICmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 				PathParams:   pathParams,
 				QueryParams:  queryParams,
 				Body:         body,
+				FormFields:   formFields,
+				FormFiles:    formFiles,
 				Account:      rt.account,
 				DryRun:       dryRun,
 				ConfirmToken: confirmToken,
@@ -324,6 +354,8 @@ func newAPICmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 	}
 	cmd.Flags().StringArrayVar(&paramsRaw, "param", nil, "路径参数，格式 key=value（可重复）")
 	cmd.Flags().StringArrayVar(&queriesRaw, "query", nil, "查询参数，格式 key=value（可重复）")
+	cmd.Flags().StringArrayVar(&formsRaw, "form", nil, "multipart/form-data 文本字段，格式 key=value（可重复）")
+	cmd.Flags().StringArrayVar(&filesRaw, "file", nil, "multipart/form-data 文件字段，格式 field=/path/to/file（可重复）")
 	cmd.Flags().StringVar(&dataRaw, "data", "", "JSON 请求体（支持内联 JSON、@file 或 @- 从 stdin 读取）")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "仅预览请求或生成确认凭据，不执行写入")
 	cmd.Flags().StringVar(&confirmToken, "confirm", "", "由 --dry-run 生成的绑定确认凭据")

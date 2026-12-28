@@ -84,6 +84,7 @@ type OperationSpec struct {
 	PathParams             []ParamSpec          `json:"pathParams,omitempty"`
 	QueryParams            []ParamSpec          `json:"queryParams,omitempty"`
 	BodyParams             []ParamSpec          `json:"bodyParams,omitempty"`
+	ContentType            string               `json:"contentType,omitempty"` // application/json (默认) | multipart/form-data
 }
 
 // CatalogData 是 catalog.json 的顶层结构。
@@ -163,8 +164,8 @@ func (r *Registry) List(domain string) []OperationSpec {
 	return out
 }
 
-// ValidateInput 校验路径参数、查询参数与 JSON Body 必填字段和枚举约束。
-func (op OperationSpec) ValidateInput(pathParams map[string]string, queryParams map[string][]string, body map[string]any) error {
+// ValidateInput 校验路径参数、查询参数与 JSON Body / Multipart 表单的必填字段和枚举约束。
+func (op OperationSpec) ValidateInput(pathParams map[string]string, queryParams map[string][]string, body map[string]any, formFields map[string]string, formFiles map[string]string) error {
 	for _, spec := range op.PathParams {
 		val := strings.TrimSpace(pathParams[spec.Name])
 		if spec.Required && val == "" {
@@ -194,9 +195,16 @@ func (op OperationSpec) ValidateInput(pathParams map[string]string, queryParams 
 	}
 	for _, spec := range op.BodyParams {
 		val, exists := body[spec.Name]
+		if !exists {
+			if fv, ok := formFields[spec.Name]; ok && strings.TrimSpace(fv) != "" {
+				val, exists = fv, true
+			} else if fp, ok := formFiles[spec.Name]; ok && strings.TrimSpace(fp) != "" {
+				val, exists = fp, true
+			}
+		}
 		if spec.Required && (!exists || val == nil || (spec.Type == "string" && strings.TrimSpace(fmt.Sprint(val)) == "")) {
 			return output.NewError(output.ExitValidation, "validation", "missing_body_field",
-				fmt.Sprintf("操作 %s 缺少必填请求体字段 %q", op.ID, spec.Name),
+				fmt.Sprintf("操作 %s 缺少必填请求体/表单字段 %q", op.ID, spec.Name),
 				"请运行 perohub-cli schema "+op.ID+" 查看请求体 Schema")
 		}
 		if exists && val != nil && len(spec.Enum) > 0 {
@@ -209,6 +217,9 @@ func (op OperationSpec) ValidateInput(pathParams map[string]string, queryParams 
 	}
 	if op.RequiresReason {
 		reason, _ := body["reason"].(string)
+		if strings.TrimSpace(reason) == "" {
+			reason = formFields["reason"]
+		}
 		if strings.TrimSpace(reason) == "" {
 			return output.NewError(output.ExitValidation, "validation", "missing_reason",
 				fmt.Sprintf("操作 %s 必须提供非空审计原因 reason", op.ID),

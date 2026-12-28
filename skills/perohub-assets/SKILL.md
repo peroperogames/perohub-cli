@@ -26,14 +26,29 @@ perohub-cli assets +pull --project "Muse Dash 2" --dir-id 8801 --ext psd --out .
 perohub-cli assets +pull --id 12345 --version 1735000000 --variant original --out ./art-assets
 perohub-cli assets +pull --id 12345 --variant preview --out ./art-previews
 
-# 目录管理写操作（全部强制走 --dry-run exit 10 预览 -> 用户同意后 --confirm 执行）
+# 目录树、关键词搜索、以图搜图、标签、评分与回收站
+perohub-cli assets +tree --project "Muse Dash 2" --depth 3
+perohub-cli assets +search --keyword "主角立绘" --kind file
+perohub-cli assets +search --image ./ref.png
+perohub-cli assets +tags --project "Muse Dash 2"
+perohub-cli assets +scores --id 12345
+perohub-cli assets +recycle-bin --project "Muse Dash 2"
+
+# 目录管理、回收站恢复与单文件上传（全部强制走 --dry-run exit 10 预览 -> 用户同意后 --confirm 执行）
 perohub-cli assets +mkdir --project "Muse Dash 2" --parent-id 8801 --name "v1.3_立绘" --dry-run
 perohub-cli assets +rename --dir-id 8802 --name "v1.3_角色立绘" --dry-run
 perohub-cli assets +move --dir-id 8802 --target-dir-id 8805 --dry-run
 perohub-cli assets +copy --dir-id 8802 --target-dir-id 8805 --mode structure --dry-run
 perohub-cli assets +trash --id 12345 --type file --dry-run
+perohub-cli assets +restore --id 9001 --dry-run
+perohub-cli assets +upload-single --file ./hero.psd --type 1 --dry-run
 # 经用户确认后执行：
 perohub-cli assets +mkdir --confirm "<confirmToken>"
+
+# 全量 CreateHub 197 条接口自省与原子调用（支持 JSON 与 --form / --file multipart）
+perohub-cli schema --domain assets --format table
+perohub-cli api create.artist.list --query page=1 --query size=20
+perohub-cli api create.search_artwork_by_image --file image=./ref.png
 ```
 
 > 注意：CreateHub 写接口不消费 `Idempotency-Key`；如执行过程中遇网络超时，请先用 `assets +list` 刷新核对远端状态，不要盲目重复提交。

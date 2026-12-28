@@ -2,54 +2,1872 @@
   "schemaVersion": 1,
   "description": "人工风险定级与源路由锚点清单（由 tools/schema-sync 执行 源码路由 x OpenAPI x 人工标注 三方校验）",
   "annotations": {
-    "host.me": { "riskTier": "read", "kind": "read", "sourceKind": "host-ts", "expectedMethod": "GET", "expectedRoute": "/api/v1/me" },
-    "host.projects.list": { "riskTier": "read", "kind": "read", "sourceKind": "host-ts", "expectedMethod": "GET", "expectedRoute": "/api/v1/modules/:moduleId/projects" },
-    "host.directory.search": { "riskTier": "read", "kind": "read", "sourceKind": "host-ts", "expectedMethod": "POST", "expectedRoute": "/api/v1/directory/users/search" },
-    "host.module.permissions.project": { "riskTier": "read", "kind": "read", "sourceKind": "host-sdk", "expectedMethod": "GET", "expectedRoute": "/perohub/permissions" },
-    "host.module.permissions.platform": { "riskTier": "read", "kind": "read", "sourceKind": "host-sdk", "expectedMethod": "GET", "expectedRoute": "/perohub/permissions" },
-    "create.directory.list": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "GET", "expectedRoute": "/directory" },
-    "create.directory.get": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "GET", "expectedRoute": "/directory/one" },
-    "create.artwork.list": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "GET", "expectedRoute": "/list" },
-    "create.artwork.get": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "GET", "expectedRoute": "/one" },
-    "create.artwork.history": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "GET", "expectedRoute": "/history_file" },
-    "create.artwork.shortcuts": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "GET", "expectedRoute": "/get_shortcut_list_by_file_id" },
-    "create.notify.download": { "riskTier": "low-risk-write", "kind": "write", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "POST", "expectedRoute": "/notify/send_file_download_and_export" },
-    "task.access": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "task", "expectedMethod": "GET", "expectedRoute": "/access" },
-    "task.list": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "task", "expectedMethod": "GET", "expectedRoute": "/tasks" },
-    "task.get": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "task", "expectedMethod": "GET", "expectedRoute": "/tasks/:id" },
-    "task.graph": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "task", "expectedMethod": "GET", "expectedRoute": "/graph" },
-    "task.versions.list": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "task", "expectedMethod": "GET", "expectedRoute": "/versions" },
-    "task.daily.save": { "riskTier": "irreversible-write", "kind": "write", "blockedInV1": true, "sourceKind": "legacy-go", "domain": "task", "expectedMethod": "POST", "expectedRoute": "/daily" },
-    "partner.social_stats.sync": { "riskTier": "high-risk-write", "kind": "write", "blockedInV1": true, "sourceKind": "legacy-go", "domain": "partner", "expectedMethod": "GET", "expectedRoute": "/partners/:id/social-stats/sync" },
-    "admin.project.environments": { "riskTier": "read", "kind": "read", "sourceKind": "admin-ts-route", "expectedMethod": "GET", "expectedRoute": "/v1/project/environments" },
-    "admin.platform.environments": { "riskTier": "read", "kind": "read", "sourceKind": "admin-ts-route", "expectedMethod": "GET", "expectedRoute": "/v1/platform/environments" },
-    "admin.platform.bindings": { "riskTier": "read", "kind": "read", "sourceKind": "admin-ts-route", "expectedMethod": "GET", "expectedRoute": "/v1/platform/bindings" },
-    "admin.players.search": { "riskTier": "read", "kind": "read", "sourceKind": "admin-ts-op", "adminOpId": "players.search", "expectedMethod": "POST", "expectedRoute": "/players/search" },
-    "admin.players.get": { "riskTier": "read", "kind": "read", "sourceKind": "admin-ts-op", "adminOpId": "players.get", "expectedMethod": "GET", "expectedRoute": "/players/:userId" },
-    "admin.players.inventory": { "riskTier": "read", "kind": "read", "sourceKind": "admin-ts-op", "adminOpId": "players.inventory", "expectedMethod": "GET", "expectedRoute": "/players/:userId/inventory" },
-    "admin.economy.deposit": { "riskTier": "test-only-write", "kind": "write", "testOnly": true, "sourceKind": "admin-ts-op", "adminOpId": "economy.deposit", "expectedMethod": "POST", "expectedRoute": "/players/:userId/inventory/deposit" },
-    "admin.players.ban": { "riskTier": "prod-blocked-v1", "kind": "write", "blockedInV1": true, "sourceKind": "admin-ts-op", "adminOpId": "players.ban", "expectedMethod": "POST", "expectedRoute": "/players/:userId/ban" },
-    "admin.operation_log.list": { "riskTier": "read", "kind": "read", "sourceKind": "admin-ts-route", "expectedMethod": "GET", "expectedRoute": "/v1/platform/operation-log" },
-    "host.lark.meta": { "riskTier": "read", "kind": "read", "sourceKind": "host-ts", "expectedMethod": "GET", "expectedRoute": "/api/v1/lark/document/meta" },
-    "create.directory.create": { "riskTier": "high-risk-write", "kind": "write", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "POST", "expectedRoute": "/directory/create" },
-    "create.directory.modify": { "riskTier": "high-risk-write", "kind": "write", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "PUT", "expectedRoute": "/directory/modify" },
-    "create.directory.move": { "riskTier": "high-risk-write", "kind": "write", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "POST", "expectedRoute": "/directory/move" },
-    "create.directory.copy": { "riskTier": "high-risk-write", "kind": "write", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "POST", "expectedRoute": "/directory/copy" },
-    "create.recycle_bin.trash": { "riskTier": "high-risk-write", "kind": "write", "sourceKind": "legacy-go", "domain": "create", "expectedMethod": "POST", "expectedRoute": "/recycle_bin/set_file" },
-    "data.panels.list": { "riskTier": "read", "kind": "read", "sourceKind": "module-ts-route", "domain": "data", "expectedMethod": "GET", "expectedRoute": "/v1/panels" },
-    "data.project_panels.list": { "riskTier": "read", "kind": "read", "sourceKind": "module-ts-route", "domain": "data", "expectedMethod": "GET", "expectedRoute": "/v1/project-panels" },
-    "data.datasets.list": { "riskTier": "read", "kind": "read", "sourceKind": "module-ts-route", "domain": "data", "expectedMethod": "GET", "expectedRoute": "/v1/datasets" },
-    "data.alerts.summary": { "riskTier": "read", "kind": "read", "sourceKind": "module-ts-route", "domain": "data", "expectedMethod": "GET", "expectedRoute": "/v1/alerts/summary" },
-    "data.alerts.issues": { "riskTier": "read", "kind": "read", "sourceKind": "module-ts-route", "domain": "data", "expectedMethod": "GET", "expectedRoute": "/v1/alerts/issues" },
-    "data.jobs.overview": { "riskTier": "read", "kind": "read", "sourceKind": "module-ts-route", "domain": "data", "expectedMethod": "GET", "expectedRoute": "/v1/jobs/overview" },
-    "data.ask": { "riskTier": "read", "kind": "read", "sourceKind": "module-ts-route", "domain": "data", "expectedMethod": "POST", "expectedRoute": "/v1/ask" },
-    "partner.list": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "partner", "expectedMethod": "GET", "expectedRoute": "/partners" },
-    "partner.get": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "partner", "expectedMethod": "GET", "expectedRoute": "/partners/:id" },
-    "partner.lists.list": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "partner", "expectedMethod": "GET", "expectedRoute": "/lists" },
-    "partner.comments.list": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "partner", "expectedMethod": "GET", "expectedRoute": "/partners/:id/comments" },
-    "music.list": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "music", "expectedMethod": "GET", "expectedRoute": "/list" },
-    "music.info": { "riskTier": "read", "kind": "read", "sourceKind": "legacy-go", "domain": "music", "expectedMethod": "GET", "expectedRoute": "/info" },
-    "hr.directory.list": { "riskTier": "read", "kind": "read", "sourceKind": "module-ts-route", "domain": "hr", "expectedMethod": "GET", "expectedRoute": "/v1/directory" },
-    "finance.budgets.list": { "riskTier": "read", "kind": "read", "sourceKind": "module-ts-route", "domain": "finance", "expectedMethod": "GET", "expectedRoute": "/v1/budgets" }
+    "admin.economy.deposit": {
+      "riskTier": "test-only-write",
+      "kind": "write",
+      "testOnly": true,
+      "sourceKind": "admin-ts-op",
+      "adminOpId": "economy.deposit",
+      "expectedMethod": "POST",
+      "expectedRoute": "/players/:userId/inventory/deposit"
+    },
+    "admin.operation_log.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "admin-ts-route",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/platform/operation-log"
+    },
+    "admin.platform.bindings": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "admin-ts-route",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/platform/bindings"
+    },
+    "admin.platform.environments": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "admin-ts-route",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/platform/environments"
+    },
+    "admin.players.ban": {
+      "riskTier": "prod-blocked-v1",
+      "kind": "write",
+      "blockedInV1": true,
+      "sourceKind": "admin-ts-op",
+      "adminOpId": "players.ban",
+      "expectedMethod": "POST",
+      "expectedRoute": "/players/:userId/ban"
+    },
+    "admin.players.get": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "admin-ts-op",
+      "adminOpId": "players.get",
+      "expectedMethod": "GET",
+      "expectedRoute": "/players/:userId"
+    },
+    "admin.players.inventory": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "admin-ts-op",
+      "adminOpId": "players.inventory",
+      "expectedMethod": "GET",
+      "expectedRoute": "/players/:userId/inventory"
+    },
+    "admin.players.search": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "admin-ts-op",
+      "adminOpId": "players.search",
+      "expectedMethod": "POST",
+      "expectedRoute": "/players/search"
+    },
+    "admin.project.environments": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "admin-ts-route",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/project/environments"
+    },
+    "create.add_file_by_dir_id": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/add_file_by_dir_id"
+    },
+    "create.apply_view_content_permission": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/apply_view_content_permission"
+    },
+    "create.artist.check_edit_project_members": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/check_edit_project_members"
+    },
+    "create.artist.edit_project_members": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/artist/edit_project_members"
+    },
+    "create.artist.fuzzy_search_by_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/fuzzy_search_by_id"
+    },
+    "create.artist.get_admin_project_members_by_artist_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/get_admin_project_members_by_artist_id"
+    },
+    "create.artist.get_all_project_members_by_artist_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/get_all_project_members_by_artist_id"
+    },
+    "create.artist.get_artist_by_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/get_artist_by_id"
+    },
+    "create.artist.get_artwork_description_by_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/get_artwork_description_by_id"
+    },
+    "create.artist.get_artwork_info_by_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/get_artwork_info_by_id"
+    },
+    "create.artist.get_artwork_num_by_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/get_artwork_num_by_id"
+    },
+    "create.artist.get_gallery_attachment_info": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/get_gallery_attachment_info"
+    },
+    "create.artist.get_project_members_by_artist_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/get_project_members_by_artist_id"
+    },
+    "create.artist.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/artist/list"
+    },
+    "create.artist.remove_creator": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/artist/remove_creator"
+    },
+    "create.artist.set_creator": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/artist/set_creator"
+    },
+    "create.artist.upload_artwork_description": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/artist/upload_artwork_description"
+    },
+    "create.artist_work_favorite": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/artist_work_favorite"
+    },
+    "create.artwork.get": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/one"
+    },
+    "create.artwork.history": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/history_file"
+    },
+    "create.artwork.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/list"
+    },
+    "create.artwork.shortcuts": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/get_shortcut_list_by_file_id"
+    },
+    "create.attachment.remove": {
+      "riskTier": "irreversible-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/attachment/remove"
+    },
+    "create.attachment.upload": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/attachment/upload"
+    },
+    "create.attachment.upload_mu": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/attachment/upload_mu"
+    },
+    "create.batch_edit_version_artists": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/batch_edit_version_artists"
+    },
+    "create.check_artist_project_by_dir_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/check_artist_project_by_dir_id"
+    },
+    "create.check_file_md5": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/check_file_md5"
+    },
+    "create.check_multi_file_md5": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/check_multi_file_md5"
+    },
+    "create.check_multi_obj_name_exist_by_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/check_multi_obj_name_exist_by_id"
+    },
+    "create.check_name_exist": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/check_name_exist"
+    },
+    "create.convert_video.cos_callback": {
+      "riskTier": "prod-blocked-v1",
+      "kind": "write",
+      "blockedInV1": true,
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/convert_video/cos_callback"
+    },
+    "create.convert_video.create_job": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/convert_video/create_job"
+    },
+    "create.convert_video.get_result": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/convert_video/get_result"
+    },
+    "create.copy_file": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/copy_file"
+    },
+    "create.create_shortcut": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/create_shortcut"
+    },
+    "create.create_shortcuts": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/create_shortcuts"
+    },
+    "create.directory.admin_user_ids": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/directory/admin_user_ids"
+    },
+    "create.directory.copy": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/directory/copy"
+    },
+    "create.directory.create": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/directory/create"
+    },
+    "create.directory.creator_project_op_history": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/directory/creator_project_op_history"
+    },
+    "create.directory.delete": {
+      "riskTier": "irreversible-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/directory/delete"
+    },
+    "create.directory.get": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/directory/one"
+    },
+    "create.directory.get_art_supervisor": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/directory/get_art_supervisor"
+    },
+    "create.directory.get_full_path_by_object_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/directory/get_full_path_by_object_id"
+    },
+    "create.directory.get_project_setting": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/directory/get_project_setting"
+    },
+    "create.directory.is_user_in_project": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/directory/is_user_in_project"
+    },
+    "create.directory.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/directory"
+    },
+    "create.directory.modify": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "PUT",
+      "expectedRoute": "/directory/modify"
+    },
+    "create.directory.modify_art_supervisor": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/directory/modify_art_supervisor"
+    },
+    "create.directory.move": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/directory/move"
+    },
+    "create.directory.remove_cover": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/directory/remove_cover"
+    },
+    "create.directory.search_dir_info": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/directory/search_dir_info"
+    },
+    "create.directory.set_cover": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/directory/set_cover"
+    },
+    "create.directory.set_order": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/directory/set_order"
+    },
+    "create.directory.set_project_setting": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/directory/set_project_setting"
+    },
+    "create.directory.upload_cover": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/directory/upload_cover"
+    },
+    "create.download_tracking.is_first_download": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/download_tracking/is_first_download"
+    },
+    "create.download_tracking.set_first_download": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/download_tracking/set_first_download"
+    },
+    "create.edit_audio_bpm": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/edit_audio_bpm"
+    },
+    "create.edit_picture_original": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/edit_picture_original"
+    },
+    "create.edit_version_artists": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/edit_version_artists"
+    },
+    "create.external_artist.create": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/external_artist/create"
+    },
+    "create.external_artist.edit": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/external_artist/edit"
+    },
+    "create.external_artist.fuzzy_query": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/external_artist/fuzzy_query"
+    },
+    "create.external_artist.is_external_artist_admin": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/external_artist/is_external_artist_admin"
+    },
+    "create.external_artist.modfiy_avatar": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/external_artist/modfiy_avatar"
+    },
+    "create.external_artist.one": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/external_artist/one"
+    },
+    "create.favorite.get": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/favorite/get"
+    },
+    "create.favorite.set": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/favorite/set"
+    },
+    "create.favorite.set_order": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/favorite/set_order"
+    },
+    "create.get_artist_project_id_by_user_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/get_artist_project_id_by_user_id"
+    },
+    "create.get_permission": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/get_permission"
+    },
+    "create.get_permission_multi_object": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/get_permission_multi_object"
+    },
+    "create.get_project_members": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/get_project_members"
+    },
+    "create.get_root_project_ids_by_user_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/get_root_project_ids_by_user_id"
+    },
+    "create.id_list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/id_list"
+    },
+    "create.image_compression_event_monitor": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/image_compression_event_monitor"
+    },
+    "create.image_compression_event_monitor_by_file_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/image_compression_event_monitor_by_file_id"
+    },
+    "create.init_artist_project": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/init_artist_project"
+    },
+    "create.initial_guidance.get": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/initial_guidance/get"
+    },
+    "create.initial_guidance.save": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/initial_guidance/save"
+    },
+    "create.layered.delete": {
+      "riskTier": "irreversible-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/layered/delete"
+    },
+    "create.layered.get_layered_file_permission": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/layered/get_layered_file_permission"
+    },
+    "create.layered.init_layered_file": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/layered/init_layered_file"
+    },
+    "create.layered.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/layered/list"
+    },
+    "create.layered.modify": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/layered/modify"
+    },
+    "create.layered.one": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/layered/one"
+    },
+    "create.layered.upload_layered_file": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/layered/upload_layered_file"
+    },
+    "create.layered.upload_layered_params": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/layered/upload_layered_params"
+    },
+    "create.modify_info": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/modify_info"
+    },
+    "create.modify_multi_info": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/modify_multi_info"
+    },
+    "create.modify_multi_title": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/modify_multi_title"
+    },
+    "create.modify_resource_complete_status": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/modify_resource_complete_status"
+    },
+    "create.move_file": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/move_file"
+    },
+    "create.move_files": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/move_files"
+    },
+    "create.multipart_upload.complete": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/multipart_upload/complete"
+    },
+    "create.multipart_upload.init": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/multipart_upload/init"
+    },
+    "create.multipart_upload.init_md5": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/multipart_upload/init_md5"
+    },
+    "create.multipart_upload.upload": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/multipart_upload/upload"
+    },
+    "create.multipart_upload.upload_single": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/multipart_upload/upload_single"
+    },
+    "create.notify.download": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/notify/send_file_download_and_export"
+    },
+    "create.notify.send_file_upload": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/notify/send_file_upload"
+    },
+    "create.notify.send_new_version_upload": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/notify/send_new_version_upload"
+    },
+    "create.op_history": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/op_history"
+    },
+    "create.progress_scheme.all_project_scheme": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/progress_scheme/all_project_scheme"
+    },
+    "create.progress_scheme.all_schemes": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/progress_scheme/all_schemes"
+    },
+    "create.progress_scheme.project_scheme": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/progress_scheme/project_scheme"
+    },
+    "create.progress_scheme.set_project_scheme": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/progress_scheme/set_project_scheme"
+    },
+    "create.progress_scheme.set_scheme": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/progress_scheme/set_scheme"
+    },
+    "create.project_file_count.init": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/project_file_count/init"
+    },
+    "create.project_file_count.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/project_file_count/list"
+    },
+    "create.project_file_count.reset": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/project_file_count/reset"
+    },
+    "create.read_history.get": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/read_history/get"
+    },
+    "create.read_history.set": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/read_history/set"
+    },
+    "create.recycle_bin.browse_dir_content": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/recycle_bin/browse_dir_content"
+    },
+    "create.recycle_bin.categorized_dir": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/recycle_bin/categorized_dir"
+    },
+    "create.recycle_bin.delete_file": {
+      "riskTier": "irreversible-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/recycle_bin/delete_file"
+    },
+    "create.recycle_bin.get_file": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/recycle_bin/get_file"
+    },
+    "create.recycle_bin.get_file_by_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/recycle_bin/get_file_by_id"
+    },
+    "create.recycle_bin.get_recycle_bin_file_count": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/recycle_bin/get_recycle_bin_file_count"
+    },
+    "create.recycle_bin.restore_file": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/recycle_bin/restore_file"
+    },
+    "create.recycle_bin.trash": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/recycle_bin/set_file"
+    },
+    "create.related_link.create": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/related_link/create"
+    },
+    "create.related_link.delete": {
+      "riskTier": "irreversible-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/related_link/delete"
+    },
+    "create.related_link.edit": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/related_link/edit"
+    },
+    "create.related_link.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/related_link/list"
+    },
+    "create.related_link.one": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/related_link/one"
+    },
+    "create.remove_shortcuts": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/remove_shortcuts"
+    },
+    "create.resend_image_compression_event": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/resend_image_compression_event"
+    },
+    "create.score.get_file_score": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/score/get_file_score"
+    },
+    "create.score.get_file_score_list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/score/get_file_score_list"
+    },
+    "create.score.get_file_total_score": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/score/get_file_total_score"
+    },
+    "create.score.get_user_score": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/score/get_user_score"
+    },
+    "create.score.upload_score": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/score/upload_score"
+    },
+    "create.score_v2.get_file_score": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/score_v2/get_file_score"
+    },
+    "create.score_v2.get_global_art_supervisor_list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/score_v2/get_global_art_supervisor_list"
+    },
+    "create.score_v2.get_user_score": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/score_v2/get_user_score"
+    },
+    "create.score_v2.get_version_detail": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/score_v2/get_version_detail"
+    },
+    "create.score_v2.get_version_list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/score_v2/get_version_list"
+    },
+    "create.score_v2.initiate_score": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/score_v2/initiate_score"
+    },
+    "create.score_v2.upload_score": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/score_v2/upload_score"
+    },
+    "create.score_v2.urge_score": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/score_v2/urge_score"
+    },
+    "create.screening_value_in_dir": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/screening_value_in_dir"
+    },
+    "create.search.delete_history": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/search/delete_history"
+    },
+    "create.search.delete_history_by_keyword": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/search/delete_history_by_keyword"
+    },
+    "create.search.feedback": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/search/feedback"
+    },
+    "create.search.file_keyword": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/search/file_keyword"
+    },
+    "create.search.folder_keyword": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/search/folder_keyword"
+    },
+    "create.search.get_history_by_user_id": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/search/get_history_by_user_id"
+    },
+    "create.search.screening_values": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/search/screening_values"
+    },
+    "create.search.user_keyword": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/search/user_keyword"
+    },
+    "create.search_artwork_by_image": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/search_artwork_by_image"
+    },
+    "create.search_directory_by_name": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/search_directory_by_name"
+    },
+    "create.send_file_new_version_message": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/send_file_new_version_message"
+    },
+    "create.send_three_dimensional_feedback": {
+      "riskTier": "low-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/send_three_dimensional_feedback"
+    },
+    "create.tag.add_tag": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/tag/add_tag"
+    },
+    "create.tag.add_tag_group": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/tag/add_tag_group"
+    },
+    "create.tag.delete_tag": {
+      "riskTier": "irreversible-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/tag/delete_tag"
+    },
+    "create.tag.edit_tag": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/tag/edit_tag"
+    },
+    "create.tag.edit_tag_group": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/tag/edit_tag_group"
+    },
+    "create.tag.fuzzy_query_tag_group": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/tag/fuzzy_query_tag_group"
+    },
+    "create.tag.get_recent_tags": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/tag/get_recent_tags"
+    },
+    "create.tag.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/tag/list"
+    },
+    "create.tag.one": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/tag/one"
+    },
+    "create.tag.search": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/tag/search"
+    },
+    "create.tag.usage_count": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "GET",
+      "expectedRoute": "/tag/usage_count"
+    },
+    "create.update_apk": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_apk"
+    },
+    "create.update_audio": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_audio"
+    },
+    "create.update_bms": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_bms"
+    },
+    "create.update_clip": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_clip"
+    },
+    "create.update_compressed": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_compressed"
+    },
+    "create.update_document": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_document"
+    },
+    "create.update_file_version_name_sub": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_file_version_name_sub"
+    },
+    "create.update_font": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_font"
+    },
+    "create.update_image": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_image"
+    },
+    "create.update_image_mu": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_image_mu"
+    },
+    "create.update_other": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_other"
+    },
+    "create.update_sketch": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_sketch"
+    },
+    "create.update_spine": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_spine"
+    },
+    "create.update_three_dimensional": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_three_dimensional"
+    },
+    "create.update_video": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/update_video"
+    },
+    "create.upload_apk": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_apk"
+    },
+    "create.upload_audio": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_audio"
+    },
+    "create.upload_bms": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_bms"
+    },
+    "create.upload_clip": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_clip"
+    },
+    "create.upload_compressed": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_compressed"
+    },
+    "create.upload_document": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_document"
+    },
+    "create.upload_feishu_image": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_feishu_image"
+    },
+    "create.upload_font": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_font"
+    },
+    "create.upload_image": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_image"
+    },
+    "create.upload_image_mu": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_image_mu"
+    },
+    "create.upload_other": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_other"
+    },
+    "create.upload_sketch": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_sketch"
+    },
+    "create.upload_spine": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_spine"
+    },
+    "create.upload_three_dimensional": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_three_dimensional"
+    },
+    "create.upload_video": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "sourceKind": "legacy-go",
+      "domain": "create",
+      "expectedMethod": "POST",
+      "expectedRoute": "/upload_video"
+    },
+    "data.alerts.issues": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "module-ts-route",
+      "domain": "data",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/alerts/issues"
+    },
+    "data.alerts.summary": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "module-ts-route",
+      "domain": "data",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/alerts/summary"
+    },
+    "data.ask": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "module-ts-route",
+      "domain": "data",
+      "expectedMethod": "POST",
+      "expectedRoute": "/v1/ask"
+    },
+    "data.datasets.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "module-ts-route",
+      "domain": "data",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/datasets"
+    },
+    "data.jobs.overview": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "module-ts-route",
+      "domain": "data",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/jobs/overview"
+    },
+    "data.panels.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "module-ts-route",
+      "domain": "data",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/panels"
+    },
+    "data.project_panels.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "module-ts-route",
+      "domain": "data",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/project-panels"
+    },
+    "finance.budgets.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "module-ts-route",
+      "domain": "finance",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/budgets"
+    },
+    "host.directory.search": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "host-ts",
+      "expectedMethod": "POST",
+      "expectedRoute": "/api/v1/directory/users/search"
+    },
+    "host.lark.meta": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "host-ts",
+      "expectedMethod": "GET",
+      "expectedRoute": "/api/v1/lark/document/meta"
+    },
+    "host.me": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "host-ts",
+      "expectedMethod": "GET",
+      "expectedRoute": "/api/v1/me"
+    },
+    "host.module.permissions.platform": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "host-sdk",
+      "expectedMethod": "GET",
+      "expectedRoute": "/perohub/permissions"
+    },
+    "host.module.permissions.project": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "host-sdk",
+      "expectedMethod": "GET",
+      "expectedRoute": "/perohub/permissions"
+    },
+    "host.projects.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "host-ts",
+      "expectedMethod": "GET",
+      "expectedRoute": "/api/v1/modules/:moduleId/projects"
+    },
+    "hr.directory.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "module-ts-route",
+      "domain": "hr",
+      "expectedMethod": "GET",
+      "expectedRoute": "/v1/directory"
+    },
+    "music.info": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "music",
+      "expectedMethod": "GET",
+      "expectedRoute": "/info"
+    },
+    "music.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "music",
+      "expectedMethod": "GET",
+      "expectedRoute": "/list"
+    },
+    "partner.comments.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "partner",
+      "expectedMethod": "GET",
+      "expectedRoute": "/partners/:id/comments"
+    },
+    "partner.get": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "partner",
+      "expectedMethod": "GET",
+      "expectedRoute": "/partners/:id"
+    },
+    "partner.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "partner",
+      "expectedMethod": "GET",
+      "expectedRoute": "/partners"
+    },
+    "partner.lists.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "partner",
+      "expectedMethod": "GET",
+      "expectedRoute": "/lists"
+    },
+    "partner.social_stats.sync": {
+      "riskTier": "high-risk-write",
+      "kind": "write",
+      "blockedInV1": true,
+      "sourceKind": "legacy-go",
+      "domain": "partner",
+      "expectedMethod": "GET",
+      "expectedRoute": "/partners/:id/social-stats/sync"
+    },
+    "task.access": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "task",
+      "expectedMethod": "GET",
+      "expectedRoute": "/access"
+    },
+    "task.daily.save": {
+      "riskTier": "irreversible-write",
+      "kind": "write",
+      "blockedInV1": true,
+      "sourceKind": "legacy-go",
+      "domain": "task",
+      "expectedMethod": "POST",
+      "expectedRoute": "/daily"
+    },
+    "task.get": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "task",
+      "expectedMethod": "GET",
+      "expectedRoute": "/tasks/:id"
+    },
+    "task.graph": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "task",
+      "expectedMethod": "GET",
+      "expectedRoute": "/graph"
+    },
+    "task.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "task",
+      "expectedMethod": "GET",
+      "expectedRoute": "/tasks"
+    },
+    "task.versions.list": {
+      "riskTier": "read",
+      "kind": "read",
+      "sourceKind": "legacy-go",
+      "domain": "task",
+      "expectedMethod": "GET",
+      "expectedRoute": "/versions"
+    }
   }
 }

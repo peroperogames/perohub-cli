@@ -32,6 +32,8 @@ type Request struct {
 	PathParams   map[string]string
 	QueryParams  map[string][]string
 	Body         map[string]any
+	FormFields   map[string]string
+	FormFiles    map[string]string
 	Account      string
 	DryRun       bool
 	ConfirmToken string
@@ -94,7 +96,7 @@ func (e *Executor) Invoke(ctx context.Context, req Request) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := spec.ValidateInput(req.PathParams, req.QueryParams, req.Body); err != nil {
+	if err := spec.ValidateInput(req.PathParams, req.QueryParams, req.Body, req.FormFields, req.FormFiles); err != nil {
 		return nil, err
 	}
 
@@ -209,7 +211,7 @@ func (e *Executor) Invoke(ctx context.Context, req Request) (*Result, error) {
 		if e.ConfirmStore == nil {
 			return nil, output.NewError(output.ExitError, "internal", "confirm_store_missing", "未初始化确认门禁存储", "")
 		}
-		paramsHash := CanonicalParamsHash(req.PathParams, req.QueryParams, req.Body)
+		paramsHash := CanonicalParamsHash(req.PathParams, req.QueryParams, req.Body, req.FormFields, req.FormFiles)
 		currentBinding := ConfirmBinding{
 			ActorUserID:    cred.UserID,
 			Profile:        profile.Name,
@@ -223,6 +225,8 @@ func (e *Executor) Invoke(ctx context.Context, req Request) (*Result, error) {
 			PathParams:     req.PathParams,
 			QueryParams:    req.QueryParams,
 			Body:           req.Body,
+			FormFields:     req.FormFields,
+			FormFiles:      req.FormFiles,
 		}
 
 		if req.DryRun || strings.TrimSpace(req.ConfirmToken) == "" {
@@ -249,6 +253,8 @@ func (e *Executor) Invoke(ctx context.Context, req Request) (*Result, error) {
 				"expiresAt":      issued.ExpiresAt,
 				"pathParams":     req.PathParams,
 				"body":           req.Body,
+				"formFields":     req.FormFields,
+				"formFiles":      req.FormFiles,
 			}
 			if req.PreviewExtra != nil {
 				previewPayload["snapshot"] = req.PreviewExtra
@@ -326,6 +332,8 @@ func (e *Executor) Invoke(ctx context.Context, req Request) (*Result, error) {
 		PathParams:     req.PathParams,
 		QueryParams:    req.QueryParams,
 		Body:           req.Body,
+		FormFields:     req.FormFields,
+		FormFiles:      req.FormFiles,
 	})
 	if err != nil {
 		ce := output.AsCLIError(err)

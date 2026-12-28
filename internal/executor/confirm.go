@@ -46,6 +46,8 @@ type ConfirmBinding struct {
 	PathParams     map[string]string   `json:"pathParams,omitempty"`
 	QueryParams    map[string][]string `json:"queryParams,omitempty"`
 	Body           map[string]any      `json:"body,omitempty"`
+	FormFields     map[string]string   `json:"formFields,omitempty"`
+	FormFiles      map[string]string   `json:"formFiles,omitempty"`
 }
 
 // ConfirmStore 管理短期有效的 Preview-Bound Confirmation Token（HMAC 签名 + 本地单次消费落盘）。
@@ -266,23 +268,44 @@ func (s *ConfirmStore) readRecord(tokenID string) (*ConfirmBinding, error) {
 	return &b, nil
 }
 
-// CanonicalParamsHash 对操作路径参数、查询参数与请求体生成稳定 SHA-256 摘要，绑定进 confirmToken。
-func CanonicalParamsHash(pathParams map[string]string, queryParams map[string][]string, body map[string]any) string {
+// CanonicalParamsHash 对路径参数、查询参数、JSON Body、表单字段及上传文件精确 SHA-256 摘要进行绑定。
+func CanonicalParamsHash(pathParams map[string]string, queryParams map[string][]string, body map[string]any, formFields map[string]string, formFiles map[string]string) string {
 	normQuery := make(map[string][]string, len(queryParams))
 	for k, vals := range queryParams {
 		cp := append([]string(nil), vals...)
 		sort.Strings(cp)
 		normQuery[k] = cp
 	}
+	fileDigests := map[string]string{}
+	for field, localPath := range formFiles {
+		fileDigests[field] = hashLocalFile(localPath)
+	}
 	wrapper := map[string]any{
-		"path":  pathParams,
-		"query": normQuery,
-		"body":  body,
+		"path":       pathParams,
+		"query":      normQuery,
+		"body":       body,
+		"formFields": formFields,
+		"formFiles":  fileDigests,
 	}
 	// Go encoding/json 对 map key 保证字典序确定性序列化。
 	raw, _ := json.Marshal(wrapper)
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
+}
+
+func hashLocalFile(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		abs = path
+	}
+	f, err := os.Open(abs)
+	if err != nil {
+		return "missing:" + abs
+	}
+	defer f.Close()
+	h := sha256.New()
+	n, _ := io.Copy(h, f)
+	return fmt.Sprintf("%s|%d|%s", abs, n, hex.EncodeToString(h.Sum(nil)))
 }
 
 func computeHMAC(key, data []byte) []byte {

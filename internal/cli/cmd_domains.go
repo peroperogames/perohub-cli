@@ -318,7 +318,202 @@ func newAssetsCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 	trashCmd.Flags().BoolVar(&trashDryRun, "dry-run", false, "预览并生成短期 confirmToken（exit 10）")
 	trashCmd.Flags().StringVar(&trashConfirm, "confirm", "", "确认凭据")
 
-	cmd.AddCommand(listCmd, infoCmd, pullCmd, mkdirCmd, renameCmd, moveCmd, copyCmd, trashCmd)
+	// assets +tree
+	var (
+		treeProject string
+		treeDirID   string
+		treeDepth   int
+	)
+	treeCmd := &cobra.Command{
+		Use:   "+tree",
+		Short: "递归展示 CreateHub 项目或子目录树",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rt, err := loadRuntime(deps, flags)
+			if err != nil {
+				return err
+			}
+			res, data, err := assetsdom.Tree(cmd.Context(), rt.exec, rt.defaultProject(treeProject), treeDirID, treeDepth, rt.account)
+			if err != nil {
+				return err
+			}
+			return rt.writeOK(res, data, nil, nil)
+		},
+	}
+	treeCmd.Flags().StringVar(&treeProject, "project", "", "项目名或数字 ID")
+	treeCmd.Flags().StringVar(&treeDirID, "dir-id", "", "起始目录 ID（省略时从项目根目录开始）")
+	treeCmd.Flags().IntVar(&treeDepth, "depth", 3, "最大递归深度（1-8）")
+
+	// assets +search
+	var (
+		searchKeyword string
+		searchKind    string
+		searchImage   string
+		searchProject string
+		searchPage    int
+		searchSize    int
+	)
+	searchCmd := &cobra.Command{
+		Use:   "+search",
+		Short: "按关键词搜作品/目录，或通过 --image 以图搜图（支持 multipart）",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rt, err := loadRuntime(deps, flags)
+			if err != nil {
+				return err
+			}
+			res, data, err := assetsdom.Search(cmd.Context(), rt.exec, assetsdom.SearchOptions{
+				Keyword:   searchKeyword,
+				Kind:      searchKind,
+				ImagePath: searchImage,
+				Project:   searchProject,
+				Page:      searchPage,
+				Size:      searchSize,
+				Account:   rt.account,
+			})
+			if err != nil {
+				return err
+			}
+			return rt.writeOK(res, data, nil, nil)
+		},
+	}
+	searchCmd.Flags().StringVar(&searchKeyword, "keyword", "", "搜索关键词")
+	searchCmd.Flags().StringVar(&searchKind, "kind", "file", "搜索对象：file（作品）| dir（目录）")
+	searchCmd.Flags().StringVar(&searchImage, "image", "", "以图搜图：传入本地参考图文件路径")
+	searchCmd.Flags().StringVar(&searchProject, "project", "", "可选：限定项目名或数字 ID")
+	searchCmd.Flags().IntVar(&searchPage, "page", 1, "页码")
+	searchCmd.Flags().IntVar(&searchSize, "size", 20, "每页数量")
+
+	// assets +tags
+	var (
+		tagsProject string
+		tagsSearch  string
+		tagsRecent  bool
+	)
+	tagsCmd := &cobra.Command{
+		Use:   "+tags",
+		Short: "查询、搜索 CreateHub 标签或查看项目最近标签",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rt, err := loadRuntime(deps, flags)
+			if err != nil {
+				return err
+			}
+			res, data, err := assetsdom.Tags(cmd.Context(), rt.exec, tagsProject, tagsSearch, tagsRecent, rt.account)
+			if err != nil {
+				return err
+			}
+			return rt.writeOK(res, data, nil, nil)
+		},
+	}
+	tagsCmd.Flags().StringVar(&tagsProject, "project", "", "可选：项目名或数字 ID")
+	tagsCmd.Flags().StringVar(&tagsSearch, "search", "", "按关键词搜索标签")
+	tagsCmd.Flags().BoolVar(&tagsRecent, "recent", false, "获取最近使用的 8 个标签")
+
+	// assets +scores
+	var (
+		scoresID        string
+		scoresVersionTs int64
+	)
+	scoresCmd := &cobra.Command{
+		Use:   "+scores",
+		Short: "查看作品 v2 双维度评分详情（视觉表现 + 内容表达）",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rt, err := loadRuntime(deps, flags)
+			if err != nil {
+				return err
+			}
+			res, data, err := assetsdom.Scores(cmd.Context(), rt.exec, scoresID, scoresVersionTs, rt.account)
+			if err != nil {
+				return err
+			}
+			return rt.writeOK(res, data, nil, nil)
+		},
+	}
+	scoresCmd.Flags().StringVar(&scoresID, "id", "", "作品 ID")
+	scoresCmd.Flags().Int64Var(&scoresVersionTs, "version", 0, "可选：指定版本时间戳（0 表示最新）")
+
+	// assets +recycle-bin
+	var (
+		rbProject  string
+		rbDirsOnly bool
+		rbPage     int
+		rbSize     int
+	)
+	rbCmd := &cobra.Command{
+		Use:   "+recycle-bin",
+		Short: "查看 CreateHub 回收站项目分类或回收站文件列表",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rt, err := loadRuntime(deps, flags)
+			if err != nil {
+				return err
+			}
+			res, data, err := assetsdom.RecycleBin(cmd.Context(), rt.exec, rbProject, rbDirsOnly, rbPage, rbSize, rt.account)
+			if err != nil {
+				return err
+			}
+			return rt.writeOK(res, data, nil, nil)
+		},
+	}
+	rbCmd.Flags().StringVar(&rbProject, "project", "", "可选：按项目名或 ID 筛选")
+	rbCmd.Flags().BoolVar(&rbDirsOnly, "dirs", false, "仅查看回收站分类目录")
+	rbCmd.Flags().IntVar(&rbPage, "page", 1, "页码")
+	rbCmd.Flags().IntVar(&rbSize, "size", 20, "每页数量")
+
+	// assets +restore
+	var (
+		restoreID      int64
+		restoreDirID   int64
+		restoreDryRun  bool
+		restoreConfirm string
+	)
+	restoreCmd := &cobra.Command{
+		Use:   "+restore",
+		Short: "从 CreateHub 回收站恢复作品或目录（须经 exit 10 预览确认）",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rt, err := loadRuntime(deps, flags)
+			if err != nil {
+				return err
+			}
+			res, data, err := assetsdom.Restore(cmd.Context(), rt.exec, restoreID, restoreDirID, restoreDryRun, restoreConfirm, rt.account)
+			if err != nil {
+				return err
+			}
+			return rt.writeOK(res, data, nil, nil)
+		},
+	}
+	restoreCmd.Flags().Int64Var(&restoreID, "id", 0, "回收站条目 ID")
+	restoreCmd.Flags().Int64Var(&restoreDirID, "dir-id", 0, "可选：恢复到的目标目录 ID")
+	restoreCmd.Flags().BoolVar(&restoreDryRun, "dry-run", false, "预览并生成短期 confirmToken（exit 10）")
+	restoreCmd.Flags().StringVar(&restoreConfirm, "confirm", "", "确认凭据")
+
+	// assets +upload-single
+	var (
+		upFile    string
+		upType    int
+		upMD5     string
+		upDryRun  bool
+		upConfirm string
+	)
+	upCmd := &cobra.Command{
+		Use:   "+upload-single",
+		Short: "通过 multipart/form-data 直传单个文件至 CreateHub（自动算 MD5，exit 10 绑定文件 SHA-256 确认）",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rt, err := loadRuntime(deps, flags)
+			if err != nil {
+				return err
+			}
+			res, data, err := assetsdom.UploadSingle(cmd.Context(), rt.exec, upFile, upType, upMD5, upDryRun, upConfirm, rt.account)
+			if err != nil {
+				return err
+			}
+			return rt.writeOK(res, data, nil, nil)
+		},
+	}
+	upCmd.Flags().StringVar(&upFile, "file", "", "待上传的本地文件路径")
+	upCmd.Flags().IntVar(&upType, "type", 1, "CreateHub 文件类型枚举值")
+	upCmd.Flags().StringVar(&upMD5, "md5", "", "可选：指定 MD5（留空自动计算本地文件 MD5）")
+	upCmd.Flags().BoolVar(&upDryRun, "dry-run", false, "预览并生成绑定该文件 SHA-256 的 confirmToken（exit 10）")
+	upCmd.Flags().StringVar(&upConfirm, "confirm", "", "确认凭据")
+
+	cmd.AddCommand(listCmd, infoCmd, pullCmd, treeCmd, searchCmd, tagsCmd, scoresCmd, rbCmd, mkdirCmd, renameCmd, moveCmd, copyCmd, trashCmd, restoreCmd, upCmd)
 	return cmd
 }
 

@@ -7,8 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -44,6 +48,8 @@ type CallParams struct {
 	PathParams     map[string]string
 	QueryParams    map[string][]string
 	Body           map[string]any
+	FormFields     map[string]string
+	FormFiles      map[string]string
 }
 
 // CallResponse 表示经过双协议抹平后的响应体与业务警告。
@@ -76,13 +82,58 @@ func (c *Client) Do(ctx context.Context, params CallParams) (*CallResponse, erro
 	}
 
 	var bodyReader io.Reader
-	if params.Body != nil && params.Spec.Method != http.MethodGet && params.Spec.Method != http.MethodHead {
+	contentType := ""
+	if len(params.FormFields) > 0 || len(params.FormFiles) > 0 {
+		var mpBuf bytes.Buffer
+		mw := multipart.NewWriter(&mpBuf)
+		fKeys := make([]string, 0, len(params.FormFields))
+		for k := range params.FormFields {
+			fKeys = append(fKeys, k)
+		}
+		sort.Strings(fKeys)
+		for _, k := range fKeys {
+			if err := mw.WriteField(k, params.FormFields[k]); err != nil {
+				return nil, output.NewError(output.ExitValidation, "validation", "multipart_field_failed",
+					fmt.Sprintf("写入表单字段 %q 失败: %v", k, err), "")
+			}
+		}
+		fileKeys := make([]string, 0, len(params.FormFiles))
+		for k := range params.FormFiles {
+			fileKeys = append(fileKeys, k)
+		}
+		sort.Strings(fileKeys)
+		for _, field := range fileKeys {
+			localPath := params.FormFiles[field]
+			f, oErr := os.Open(localPath)
+			if oErr != nil {
+				return nil, output.NewError(output.ExitValidation, "validation", "open_upload_file_failed",
+					fmt.Sprintf("无法读取上传文件 %q: %v", localPath, oErr), "")
+			}
+			part, pErr := mw.CreateFormFile(field, filepath.Base(localPath))
+			if pErr != nil {
+				_ = f.Close()
+				return nil, pErr
+			}
+			_, cErr := io.Copy(part, f)
+			_ = f.Close()
+			if cErr != nil {
+				return nil, output.NewError(output.ExitError, "io", "read_upload_file_failed",
+					fmt.Sprintf("读取上传文件 %q 失败: %v", localPath, cErr), "")
+			}
+		}
+		if err := mw.Close(); err != nil {
+			return nil, err
+		}
+		bodyReader = bytes.NewReader(mpBuf.Bytes())
+		contentType = mw.FormDataContentType()
+	} else if params.Body != nil && params.Spec.Method != http.MethodGet && params.Spec.Method != http.MethodHead {
 		raw, mErr := json.Marshal(params.Body)
 		if mErr != nil {
 			return nil, output.NewError(output.ExitValidation, "validation", "marshal_body_failed",
 				fmt.Sprintf("序列化请求体失败: %v", mErr), "")
 		}
 		bodyReader = bytes.NewReader(raw)
+		contentType = "application/json"
 	}
 
 	req, err := http.NewRequestWithContext(ctx, params.Spec.Method, fullURL, bodyReader)
@@ -91,8 +142,8 @@ func (c *Client) Do(ctx context.Context, params CallParams) (*CallResponse, erro
 			fmt.Sprintf("构造请求失败: %v", err), "")
 	}
 	req.Header.Set("Accept", "application/json")
-	if bodyReader != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	if strings.TrimSpace(params.BearerToken) != "" {
 		req.Header.Set("Authorization", "Bearer "+params.BearerToken)
