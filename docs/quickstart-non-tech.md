@@ -2,14 +2,21 @@
 
 > 直接用自然语言告诉你的 AI Agent 即可（安装 Skills 后 Agent 会自动调用对应命令）；如需在终端手敲，也可直接复制下方命令（加 `--format table` 可查看清爽表格）。
 
-## 1. 首次准备（只需 1 分钟）
+## 1. 下载安装与首次准备（只需 1 分钟）
+
+从 [GitHub Releases](https://github.com/peroperogames/perohub-cli/releases/latest) 下载对应系统的压缩包并解压：
+
+- **macOS / Linux**：在解压目录执行 `./scripts/install.sh`（自动安装 `perohub-cli` 并同步全部 10 个 `perohub-*` Skills，不会覆盖其他技能）
+- **Windows**：在解压目录执行 `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1`
+
+安装完成后执行首次登录与默认项目设置：
 
 ```bash
-# 同步 Perohub Agent Skills（不会覆盖其他技能）
-perohub-cli skills sync
-
 # 本机电脑登录（会打开浏览器用飞书授权，建立独立 CLI 会话）
 perohub-cli auth login
+
+# 如需手动重新同步 Perohub Agent Skills
+perohub-cli skills sync
 
 # 设置默认项目，后续不用每次敲项目名
 perohub-cli context use --project "你的项目名"
@@ -23,11 +30,16 @@ perohub-cli context use --project "你的项目名"
 perohub-cli inspect --url "把浏览器里的 Perohub 链接粘在这里"
 ```
 
-## 3. 美术高频：批量增量拉取素材原件
+## 3. 美术高频：浏览、搜索、上传与批量增量拉取素材
 
 ```bash
-# 先看目录里有哪些最新 PSD / PNG
+# 查看项目目录树或列出最新 PSD / PNG
+perohub-cli assets +tree --project "Muse Dash 2" --depth 3 --format table
 perohub-cli assets +list --project "Muse Dash 2" --ext psd,png --format table
+
+# 按关键词搜索作品/目录，或传入参考图以图搜图
+perohub-cli assets +search --project "Muse Dash 2" --keyword "立绘" --format table
+perohub-cli assets +search --image ./ref.png --format table
 
 # 先预览拉取清单（不真正下载）
 perohub-cli assets +pull --project "Muse Dash 2" --dir-id 8801 --ext psd --out ./art-assets --dry-run
@@ -38,6 +50,16 @@ perohub-cli assets +pull --project "Muse Dash 2" --dir-id 8801 --ext psd --out .
 # 只拉预览图，或拉指定历史版本
 perohub-cli assets +pull --id 12345 --variant preview --out ./previews
 perohub-cli assets +pull --id 12345 --version 1735000000 --out ./history
+
+# 新建目录 / 重命名 / 直传单个文件（所有写操作均先 --dry-run 预览并拿到确认码，核对后再 --confirm）
+perohub-cli assets +mkdir --project "Muse Dash 2" --name "v1.2新角色" --dry-run
+perohub-cli assets +mkdir --confirm "phcfm_刚才返回的确认码"
+
+perohub-cli assets +rename --dir-id 8801 --name "v1.2角色立绘_终稿" --dry-run
+perohub-cli assets +rename --confirm "phcfm_刚才返回的确认码"
+
+perohub-cli assets +upload-single --file ./hero.png --dry-run
+perohub-cli assets +upload-single --confirm "phcfm_刚才返回的确认码"
 ```
 
 ## 4. 策划高频：看排期与前置阻塞卡点

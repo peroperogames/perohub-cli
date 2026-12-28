@@ -18,8 +18,8 @@ import (
 	"github.com/peroperogames/perohub-cli/internal/output"
 )
 
-// Version 在构建时通过 -ldflags 注入。
-var Version = "0.1.0-mvp"
+// Version 在构建时通过 -ldflags 注入（未注入时回退为 dev）。
+var Version = "dev"
 
 // Deps 允许在单元测试与契约测试中注入自定义 IO、HTTPClient 与浏览器打开钩子。
 type Deps struct {

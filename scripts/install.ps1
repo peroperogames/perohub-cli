@@ -10,12 +10,21 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Split-Path -Parent $ScriptDir
 
 if ([string]::IsNullOrWhiteSpace($SourceBinary)) {
-  $Candidate1 = Join-Path $RepoRoot "perohub-cli.exe"
-  $Candidate2 = Join-Path $RepoRoot "dist\perohub-cli-windows-amd64.exe"
-  if (Test-Path $Candidate1) {
-    $SourceBinary = $Candidate1
+  $ReleaseBin = Join-Path $RepoRoot "perohub-cli.exe"
+  $LocalBin = Join-Path $RepoRoot "bin\perohub-cli.exe"
+  $DistBin = Join-Path $RepoRoot "dist\perohub-cli-windows-amd64.exe"
+  if (Test-Path $ReleaseBin) {
+    $SourceBinary = $ReleaseBin
+  } elseif ((Test-Path $LocalBin) -and (Test-Path $DistBin)) {
+    if ((Get-Item $LocalBin).LastWriteTimeUtc -ge (Get-Item $DistBin).LastWriteTimeUtc) {
+      $SourceBinary = $LocalBin
+    } else {
+      $SourceBinary = $DistBin
+    }
+  } elseif (Test-Path $LocalBin) {
+    $SourceBinary = $LocalBin
   } else {
-    $SourceBinary = $Candidate2
+    $SourceBinary = $DistBin
   }
 }
 if (-not (Test-Path $SourceBinary)) {
@@ -25,7 +34,8 @@ if (-not (Test-Path $SourceBinary)) {
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 $TargetPath = Join-Path $InstallDir "perohub-cli.exe"
 Copy-Item -Force $SourceBinary $TargetPath
-Write-Host "已安装 perohub-cli.exe 到 $TargetPath"
+Write-Host "已安装 perohub-cli.exe 到 $TargetPath（来源: $SourceBinary）"
+& $TargetPath --version
 
 $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
 if ($UserPath -notlike "*$InstallDir*") {

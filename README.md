@@ -4,29 +4,52 @@
 
 ## 核心特性
 
-- **单一静态二进制（Go）**：跨平台零依赖（macOS / Windows / Linux），冷启动快，内嵌操作注册表与首批 5 个 `perohub-*` Skills。
+- **单一静态二进制（Go）**：跨平台零依赖（macOS / Windows / Linux），冷启动快，内嵌 234 条操作注册表（含 CreateHub 全量 197 接口）与 10 个 `perohub-*` Skills。
 - **独立 CLI 会话与多账号隔离**：严格消费 `pero-user` 既有 OAuth/续期接口（不改 `pero-user`、宿主 API 不经手令牌），支持本机固定回环回调、远程 OpenChamber 静态回执页与跨机独立会话导出导入；内置 Unix `flock` / Windows `LockFileEx` 并发续期锁与 fail-closed `jti` 防护；多人共享宿主机下未显式指定 `--account` 时拒绝猜测。
-- **编译期不可绕过安全门禁**：唯一持有 Bearer 注入的底层传输层封装在 `internal/executor/internal/transport`，`+verb` Shortcut、原子命令与 `api <operationId>` 共享同一注册表与风险管线；取消任意路径裸调；首版硬关闭所有生产后台写操作。
+- **编译期不可绕过安全门禁**：唯一持有 Bearer 注入的底层传输层封装在 `internal/executor/internal/transport`，`+verb` Shortcut、原子命令与 `api <operationId>` 共享同一注册表与风险管线；禁止任意路径裸调；首版硬关闭所有生产后台写操作。
 - **核心与扩展业务域**：
-  - **美术资源（`assets +list/+info/+pull/+mkdir/+rename/+move/+copy/+trash`）**：区分原件/预览、支持历史版本与快捷方式、无 Bearer 独立下载器、强制上报下载审计与 `100710` 异常预警熔断、SHA-256 `manifest.json` 增量跳过与本地修改保护；目录管理写操作全走 exit 10 预览确认且不发无意义 `Idempotency-Key`。
+  - **美术资源（`assets +list/+info/+pull/+search/+tree/+upload-single/+mkdir/+rename/+move/+copy/+trash/+restore/+recycle-bin/+scores/+tags`）**：全量覆盖 CreateHub 197 条接口；区分原件/预览、支持历史版本与快捷方式、无 Bearer 独立下载器、强制上报下载审计与 `100710` 异常预警熔断、SHA-256 `manifest.json` 增量跳过与本地修改保护；上传与目录管理写操作全走 `exit 10` 预览确认（`+upload-single` 绑定文件 SHA-256），且不向旧服务发送无意义 `Idempotency-Key`。
   - **策划任务（`task +list/+get/+graph`）**：当前只读（生产与测试 Task 共址保护）；自动隔离跨项目 `mine=true` 与项目内 `scope_id + assignee_ids`；剥离 `is_context=true` 祖先节点计数；自动汇总前置阻塞卡点；禁止默认调 `/tasks/user/{id}`。
-  - **运营后台（`admin +envs/+player-search/+inventory/+grant`）**：硬关闭一切生产写入；测试服发道具采用 `--dry-run` 预检返回 exit 10 与绑定目标/参数的短期 `confirmToken` → 确认前实时重拉绑定校验未漂移 → 携带锁定 UUID `commandId` 发放并自动读回背包校验增量。
+  - **运营后台（`admin +envs/+player-search/+inventory/+grant`）**：硬关闭一切生产写入；测试服发道具采用 `--dry-run` 预检返回 `exit 10` 与绑定目标/参数的短期 `confirmToken` → 确认前实时重拉绑定校验未漂移 → 携带锁定 UUID `commandId` 发放并自动读回背包校验增量。
   - **数据中心 / 拍档 / 音乐 / 组织底座**：`data +panels/+datasets/+alerts/+jobs/+ask`、`partner +list/+get/+lists/+comments`、`music +list/+info/+pull`、`hr +directory`、`finance +budgets`、`host +projects/+members/+permissions/+lark-meta`。
 
 ## 快速开始
 
+### 1. 直接下载发布包（推荐团队成员使用）
+
+从 [GitHub Releases](https://github.com/peroperogames/perohub-cli/releases/latest) 下载对应平台压缩包（完整性校验见同页 `SHA256SUMS.txt`）：
+
+- **macOS / Linux**：解压 `perohub-cli-<tag>-<os>-<arch>.tar.gz` 后在解压目录执行：
+  ```bash
+  ./scripts/install.sh
+  ```
+- **Windows**：解压 `perohub-cli-<tag>-windows-amd64.zip` 后在解压目录执行：
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+  ```
+
+安装脚本会自动把 `perohub-cli` 安装到 PATH 目录，并同步全部 10 个内置 `perohub-*` Skills（不覆盖其他外部技能）。
+
+### 2. 从源码构建与安装（开发者）
+
 ```bash
-# 构建、三方 schema-sync 校验、全量契约/AST 测试与跨平台打包
-make verify && make dist
+# 校验 schema-sync、运行全量 -race 测试并构建当前平台二进制（bin/perohub-cli）
+make verify
 
-# 本机一键安装（macOS / Linux，同时自动同步全部 10 个内置 perohub-* Skills，不覆盖外部技能）
+# 或交叉编译全平台产物（dist/）
+make dist VERSION=0.1.1
+
+# 安装最新构建的二进制并同步 10 个内置 perohub-* Skills
 ./scripts/install.sh
+```
 
-# Windows PowerShell 一键安装
-powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+### 3. 登录使用
 
-# 登录（本机或远程 OpenChamber）
+```bash
+# 本机工作站登录（自动打开浏览器完成飞书授权）
 perohub-cli auth login
+
+# 远程 OpenChamber 登录（获取授权链接与一次性静态回执）
 perohub-cli auth login --remote --no-wait
 ```
 
