@@ -268,8 +268,8 @@ func RedactURL(raw string) string {
 		lk := strings.ToLower(k)
 		if strings.Contains(lk, "sign") || strings.Contains(lk, "token") ||
 			strings.Contains(lk, "secret") || strings.Contains(lk, "auth") ||
-			strings.Contains(lk, "key") || strings.Contains(lk, "code") ||
-			strings.HasPrefix(lk, "q-") || strings.HasPrefix(lk, "x-cos-") {
+			lk == "key" || strings.HasSuffix(lk, "_key") || strings.HasSuffix(lk, "apikey") ||
+			lk == "code" || strings.HasPrefix(lk, "q-") || strings.HasPrefix(lk, "x-cos-") {
 			sensitive = true
 			break
 		}

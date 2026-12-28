@@ -47,6 +47,7 @@ func (f FlexID) Int64() int64 {
 type ResourceFile struct {
 	AwID        FlexID `json:"aw_id"`
 	VersionTs   FlexID `json:"version_ts"`
+	Name        string `json:"name"`
 	Ext         string `json:"ext"`
 	Size        int64  `json:"size"`
 	URL         string `json:"url"`
@@ -85,11 +86,33 @@ type ArtworkRow struct {
 	Description     string            `json:"description"`
 	Type            int               `json:"type"`
 	IsShortcut      bool              `json:"is_shortcut"`
+	IsShortCut      bool              `json:"is_short_cut"`
 	ShortcutFileID  FlexID            `json:"shortcut_file_id"`
 	TargetFileID    FlexID            `json:"target_file_id"`
 	Files           []ResourceFile    `json:"files"`
 	FileHistoryInfo []HistoryEntry    `json:"file_history_info"`
 	Metadata        *ResourceMetadata `json:"metadata"`
+}
+
+func (r *ArtworkRow) isShortcut() bool {
+	return r.IsShortcut || r.IsShortCut
+}
+
+func (r *ArtworkRow) resolvedTargetID() string {
+	if t := firstNonEmpty(r.TargetFileID.String(), r.ShortcutFileID.String()); t != "" && t != "0" {
+		return t
+	}
+	if r.isShortcut() {
+		for _, f := range populatedFiles(r.Files) {
+			if f.AwID.String() != "" && f.AwID.String() != "0" && f.AwID.String() != r.ID.String() {
+				return f.AwID.String()
+			}
+		}
+		if r.Metadata != nil && r.Metadata.FileID.String() != "" && r.Metadata.FileID.String() != "0" && r.Metadata.FileID.String() != r.ID.String() {
+			return r.Metadata.FileID.String()
+		}
+	}
+	return ""
 }
 
 // AssetSummary 是面向 Agent 与非技术同事的统一资源摘要（绝不暴露签名 URL）。
@@ -452,27 +475,27 @@ func Pull(ctx context.Context, exec *executor.Executor, opts PullOptions) (*exec
 			return nil, nil, fmt.Errorf("解析作品 %s 详情失败: %w", id, err)
 		}
 		row := detailPayload.Create
-		// 快捷方式二次重定向至真实作品
-		if row.IsShortcut && firstNonEmpty(row.TargetFileID.String(), row.ShortcutFileID.String()) != "" &&
-			firstNonEmpty(row.TargetFileID.String(), row.ShortcutFileID.String()) != id {
-			realID := firstNonEmpty(row.TargetFileID.String(), row.ShortcutFileID.String())
-			realRes, rErr := exec.Invoke(ctx, executor.Request{
-				OperationID: "create.artwork.get",
-				QueryParams: map[string][]string{"id": {realID}},
-				Account:     opts.Account,
-			})
-			if rErr != nil {
-				return nil, nil, rErr
+		// 快捷方式二次重定向至真实作品（兼容 is_short_cut 与 embedded files[].aw_id）
+		if row.isShortcut() {
+			if realID := row.resolvedTargetID(); realID != "" && realID != id {
+				realRes, rErr := exec.Invoke(ctx, executor.Request{
+					OperationID: "create.artwork.get",
+					QueryParams: map[string][]string{"id": {realID}},
+					Account:     opts.Account,
+				})
+				if rErr != nil {
+					return nil, nil, rErr
+				}
+				lastExecRes = realRes
+				var realPayload struct {
+					Create ArtworkRow `json:"create"`
+				}
+				if err := json.Unmarshal(realRes.Data, &realPayload); err != nil {
+					return nil, nil, err
+				}
+				row = realPayload.Create
+				id = realID
 			}
-			lastExecRes = realRes
-			var realPayload struct {
-				Create ArtworkRow `json:"create"`
-			}
-			if err := json.Unmarshal(realRes.Data, &realPayload); err != nil {
-				return nil, nil, err
-			}
-			row = realPayload.Create
-			id = realID
 		}
 
 		if row.ID.String() != "" && row.ID.String() != id {
@@ -521,7 +544,7 @@ func Pull(ctx context.Context, exec *executor.Executor, opts PullOptions) (*exec
 		}
 
 		for idx, f := range files {
-			if f.AwID.String() != "" && f.AwID.String() != id {
+			if f.AwID.String() != "" && f.AwID.String() != "0" && f.AwID.String() != id {
 				return nil, nil, output.NewError(output.ExitError, "upstream", "file_owner_mismatch",
 					fmt.Sprintf("作品 %s 中的文件声明归属 aw_id=%s，已拒绝下载", id, f.AwID), "")
 			}
@@ -541,12 +564,23 @@ func Pull(ctx context.Context, exec *executor.Executor, opts PullOptions) (*exec
 				continue
 			}
 
-			baseName := download.SanitizeFilename(firstNonEmpty(row.Title, id))
-			if len(files) > 1 {
-				baseName = fmt.Sprintf("%s_%d", baseName, idx+1)
-			}
-			if ext != "" && !strings.HasSuffix(strings.ToLower(baseName), "."+ext) {
-				baseName = baseName + "." + ext
+			var baseName string
+			if variant == "original" && strings.TrimSpace(f.Name) != "" {
+				// 优先采用 CreateHub 文件自身真实文件名（例如 Spine 资产 ext="spine" 但实际原件为 "grapefruit.zip"）
+				baseName = download.SanitizeFilename(f.Name)
+				if len(files) > 1 {
+					fExt := filepath.Ext(baseName)
+					stem := strings.TrimSuffix(baseName, fExt)
+					baseName = fmt.Sprintf("%s_%d%s", stem, idx+1, fExt)
+				}
+			} else {
+				baseName = download.SanitizeFilename(firstNonEmpty(row.Title, id))
+				if len(files) > 1 {
+					baseName = fmt.Sprintf("%s_%d", baseName, idx+1)
+				}
+				if ext != "" && !strings.HasSuffix(strings.ToLower(baseName), "."+ext) {
+					baseName = baseName + "." + ext
+				}
 			}
 			relPath := baseName
 			if row.Metadata != nil && row.Metadata.DirInfo != nil && strings.TrimSpace(row.Metadata.DirInfo.Name) != "" {
@@ -696,26 +730,32 @@ func Pull(ctx context.Context, exec *executor.Executor, opts PullOptions) (*exec
 	return lastExecRes, summary, nil
 }
 
+func isSetID(v string) bool {
+	s := strings.TrimSpace(v)
+	return s != "" && s != "0"
+}
+
 func validateOwnership(row *ArtworkRow, expectedRoot, requestedDir string, recursive bool) error {
-	if expectedRoot != "" {
-		if row.Root.String() != "" && row.Root.String() != expectedRoot {
+	// 对齐 modules/createhub/web/src/api/normalize.ts 的 checkRoot 规则：缺失或 0 表示未声明归属；显式非零冲突才拒绝。
+	if isSetID(expectedRoot) {
+		if isSetID(row.Root.String()) && row.Root.String() != expectedRoot {
 			return output.NewError(output.ExitError, "upstream", "project_ownership_mismatch",
 				fmt.Sprintf("作品 %s 声明项目 root=%s 与请求项目 %s 不符", row.ID, row.Root, expectedRoot), "")
 		}
 		if row.Metadata != nil && row.Metadata.DirInfo != nil &&
-			row.Metadata.DirInfo.Root.String() != "" && row.Metadata.DirInfo.Root.String() != expectedRoot {
+			isSetID(row.Metadata.DirInfo.Root.String()) && row.Metadata.DirInfo.Root.String() != expectedRoot {
 			return output.NewError(output.ExitError, "upstream", "project_ownership_mismatch",
 				fmt.Sprintf("作品 %s 元数据 dir_info.root=%s 与请求项目 %s 不符", row.ID, row.Metadata.DirInfo.Root, expectedRoot), "")
 		}
 	}
-	if row.Metadata != nil && row.Metadata.FileID.String() != "" && row.ID.String() != "" &&
-		row.Metadata.FileID.String() != row.ID.String() {
+	if row.Metadata != nil && isSetID(row.Metadata.FileID.String()) && isSetID(row.ID.String()) &&
+		!row.isShortcut() && row.Metadata.FileID.String() != row.ID.String() {
 		return output.NewError(output.ExitError, "upstream", "metadata_file_id_mismatch",
 			fmt.Sprintf("作品 %s 元数据 file_id=%s 与主键不一致", row.ID, row.Metadata.FileID), "")
 	}
-	if !recursive && requestedDir != "" {
+	if !recursive && isSetID(requestedDir) {
 		dir := artworkDirID(row)
-		if dir != "" && dir != requestedDir {
+		if isSetID(dir) && dir != requestedDir {
 			return output.NewError(output.ExitError, "upstream", "directory_mismatch",
 				fmt.Sprintf("非递归查询目录 %s 却返回了目录 %s 下的作品 %s", requestedDir, dir, row.ID), "")
 		}
@@ -744,8 +784,8 @@ func summarizeArtwork(row *ArtworkRow) AssetSummary {
 		VersionNameSub: versionLabelFor(row, verTs),
 		FileCount:      len(files),
 		SizeBytes:      size,
-		IsShortcut:     row.IsShortcut,
-		TargetFileID:   firstNonEmpty(row.TargetFileID.String(), row.ShortcutFileID.String()),
+		IsShortcut:     row.isShortcut(),
+		TargetFileID:   row.resolvedTargetID(),
 	}
 }
 

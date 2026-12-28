@@ -230,6 +230,80 @@ func TestAssetsFilenameCollisionBlocked(t *testing.T) {
 	}
 }
 
+func TestAssetsLiveCreateHubQuirksZeroRootShortcutAndRealFilename(t *testing.T) {
+	cdnSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("ZIP_SPINE_BYTES"))
+	}))
+	defer cdnSrv.Close()
+
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/create/list":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"code": 0,
+				"data": map[string]any{
+					"page": 1, "total_size": 1,
+					"creates": []any{
+						map[string]any{
+							"id": "9174", "is_short_cut": true, "title": "grapefruit",
+							"metadata": map[string]any{
+								"dir_info": map[string]any{"id": 208, "root": 0, "name": "得利"},
+							},
+						},
+					},
+				},
+			})
+		case "/v1/create/one":
+			id := r.URL.Query().Get("id")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"code": 0,
+				"data": map[string]any{
+					"create": map[string]any{
+						"id": id, "is_short_cut": id == "9174", "title": "grapefruit",
+						"metadata": map[string]any{
+							"dir_info": map[string]any{"id": 208, "root": 0, "name": "得利"},
+						},
+						"files": []any{
+							map[string]any{
+								"aw_id": "9173", "version_ts": 1775203336,
+								"name": "grapefruit.zip", "ext": "spine",
+								"url": cdnSrv.URL + "/grapefruit.zip",
+							},
+						},
+					},
+				},
+			})
+		case "/v1/create/notify/send_file_download_and_export":
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"ok": true}})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer apiSrv.Close()
+
+	env := setupTestEnv(t, apiSrv.URL, apiSrv.URL, apiSrv.URL, apiSrv.URL)
+	env.httpClient = apiSrv.Client()
+	now := nowUnix()
+	env.seedCredential("142", "142", "nekocon", "sid-1", "jti-1", now, now+14400)
+
+	// 1. dir_info.root=0 不得误报 project_ownership_mismatch
+	code, _, stderr := env.runCLI("", "assets", "+list", "--project", "203", "--recursive")
+	if code != output.ExitOK {
+		t.Fatalf("expected dir_info.root=0 to be accepted, got code=%d stderr=%s", code, stderr)
+	}
+
+	// 2. is_short_cut=true 自动解析真实作品 9173，并保留真实原件名 grapefruit.zip（而非 grapefruit.spine）
+	outDir := t.TempDir()
+	code, _, stderr = env.runCLI("", "assets", "+pull", "--id", "9174", "--out", outDir)
+	if code != output.ExitOK {
+		t.Fatalf("shortcut pull failed: code=%d stderr=%s", code, stderr)
+	}
+	got, err := os.ReadFile(filepath.Join(outDir, "得利", "grapefruit.zip"))
+	if err != nil || string(got) != "ZIP_SPINE_BYTES" {
+		t.Fatalf("expected real filename grapefruit.zip, got %q err=%v", string(got), err)
+	}
+}
+
 func TestDownloadPathSecurityAndInterruptedCleanup(t *testing.T) {
 	outRoot := t.TempDir()
 	outsideDir := t.TempDir()
