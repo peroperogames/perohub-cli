@@ -1,6 +1,6 @@
 ---
 name: perohub-shared
-description: Perohub CLI 必读底座规范：认证登录（本机回环 / 远程 OpenChamber 静态回执 / 独立会话导入）、共享宿主机多账号隔离、prod/test 环境共址意识、统一 JSON 输出与退出码、exit 10 预览确认门禁、URL 解析与严禁 Token/签名 URL 泄露规则。调用任何 perohub-cli 命令前必须遵守本规范。
+description: Perohub CLI 必读底座规范：认证登录（独立静态回执页 / 跨机独立会话导入）、共享宿主机多账号隔离、prod/test 环境共址意识、统一 JSON 输出与退出码、exit 10 预览确认门禁、URL 解析与严禁 Token/签名 URL 泄露规则。调用任何 perohub-cli 命令前必须遵守本规范。
 ---
 
 # Perohub CLI 底座契约（perohub-shared）
@@ -8,11 +8,11 @@ description: Perohub CLI 必读底座规范：认证登录（本机回环 / 远�
 ## 1. 认证与独立会话红线
 
 - **绝对禁止复用浏览器 Token**：`pero-user` 会轮换 `jti`，宽限期（60s）外携带旧 `jti` 发送任意普通业务请求都会触发整条会话吊销（把浏览器与 CLI 一起踢下线）。
-- **本机登录**：运行 `perohub-cli auth login`（专用本地回环回调换取独立 CLI `sid` 会话）。
-- **远程 OpenChamber 登录（无本地浏览器）**：
-  1. 运行 `perohub-cli auth login --remote --no-wait`（默认使用与 Perohub 共用的飞书应用 `cli_a3d1f4db45fa500e` 和 `<hostOrigin>/cli-auth/callback` 独立静态回执页），将 `authUrl`（或二维码）发给用户。
+- **终端交互登录（本机电脑）**：运行 `perohub-cli auth login`，浏览器自动打开飞书授权并跳转 `<hostOrigin>/cli-auth/callback` 独立静态回执页，复制一次性回执（`phcode_...`）粘贴回终端即可换取独立 CLI `sid` 会话（无需本地端口监听）。
+- **OpenChamber / AI Agent 两步授权**：
+  1. 运行 `perohub-cli auth login --no-wait`（兼容 `--remote --no-wait`，默认使用与 Perohub 共用的飞书应用 `cli_a3d1f4db45fa500e` 和 `<hostOrigin>/cli-auth/callback` 独立静态回执页），将 `authUrl`（或二维码）发给用户。
   2. 用户授权后，将独立静态回执页给出的一次性回执经 stdin 提交给 `perohub-cli auth login --complete-stdin`。
-  3. 技术同事亦可用本机 `perohub-cli auth handoff-export` 签发全新独立会话后经 stdin 管道导入远端 `perohub-cli auth import --stdin`。
+  3. 技术同事亦可用 `perohub-cli auth handoff-export` 签发全新独立会话后经 stdin 管道导入远端 `perohub-cli auth import --stdin`。
 - **共享宿主机多账号隔离**：在多人共享的 OpenChamber 服务器上，如凭据目录存在多个账号，CLI 会 fail-closed 拒绝猜测（`ambiguous_account`）。务必显式传 `--account <id>` / `PEROHUB_ACCOUNT`，或通过 `--credential-dir` / `PEROHUB_CREDENTIAL_DIR` 隔离个人目录。
 - **零泄漏原则**：绝不把 JWT 令牌、飞书 `code` 或带签名参数的下载 URL 写入对话回复、命令参数、日志或项目代码。
 

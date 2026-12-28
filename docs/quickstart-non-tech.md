@@ -12,7 +12,7 @@
 安装完成后执行首次登录与默认项目设置：
 
 ```bash
-# 本机电脑登录（会打开浏览器用飞书授权，建立独立 CLI 会话）
+# 本机电脑登录（自动打开浏览器飞书授权，点击页面“一键复制一次性回执”粘贴回终端即可）
 perohub-cli auth login
 
 # 如需手动重新同步 Perohub Agent Skills
@@ -22,7 +22,7 @@ perohub-cli skills sync
 perohub-cli context use --project "你的项目名"
 ```
 
-> **在远程 OpenChamber 使用时**：在对话里让 Agent 运行 `perohub-cli auth login --remote --no-wait`，扫码或点开授权链接，将独立回执页里的一次性回执提交给 Agent 即可（**不要**复制浏览器 localStorage 里的 Token，否则会和浏览器互相踢下线）。
+> **在远程 OpenChamber 使用时**：在对话里让 Agent 运行 `perohub-cli auth login --no-wait`（兼容 `--remote --no-wait`），扫码或点开授权链接，将独立回执页里的一次性回执提交给 Agent 即可（**不要**复制浏览器 localStorage 里的 Token，否则会和浏览器互相踢下线）。
 
 ## 2. 粘贴任意 Perohub 链接直接识别
 

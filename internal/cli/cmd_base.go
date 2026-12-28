@@ -105,13 +105,10 @@ func newConfigCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 		},
 	}
 
-	var (
-		cliRedirectURI string
-		remoteCB       string
-	)
+	var remoteCB string
 	pinCmd := &cobra.Command{
 		Use:   "pin",
-		Short: "手动确认固定当前 Profile（并可选设置本机回环或远程静态回执页回调地址）",
+		Short: "手动确认固定当前 Profile（并可选设置独立静态回执页回调地址）",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := loadRuntime(deps, flags)
 			if err != nil {
@@ -120,9 +117,6 @@ func newConfigCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 			p, err := rt.exec.Profile()
 			if err != nil {
 				return err
-			}
-			if strings.TrimSpace(cliRedirectURI) != "" {
-				p.CLIRedirectURI = strings.TrimSpace(cliRedirectURI)
 			}
 			if strings.TrimSpace(remoteCB) != "" {
 				p.RemoteCallbackURL = strings.TrimSpace(remoteCB)
@@ -136,7 +130,6 @@ func newConfigCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 			return rt.writeOK(nil, map[string]any{"pinned": true, "profile": p}, nil, nil)
 		},
 	}
-	pinCmd.Flags().StringVar(&cliRedirectURI, "cli-redirect-uri", "", "可选：写入飞书白名单已登记的本机回环回调 URL（例如 http://127.0.0.1:18923/callback）")
 	pinCmd.Flags().StringVar(&remoteCB, "remote-callback-url", "", "可选：写入飞书白名单已登记的独立静态回执页 URL（默认 <hostOrigin>/cli-auth/callback）")
 
 	cmd.AddCommand(discoverCmd, showCmd, pinCmd)
@@ -373,7 +366,7 @@ func newSkillsCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 	)
 	syncCmd := &cobra.Command{
 		Use:   "sync",
-		Short: "将首批 5 个 perohub-* Skills 安装或更新到目标目录（默认 ~/.agents/skills）",
+		Short: "将全部 10 个内置 perohub-* Skills 安装或更新到目标目录（默认 ~/.agents/skills）",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := loadRuntime(deps, flags)
 			if err != nil {

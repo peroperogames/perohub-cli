@@ -59,4 +59,4 @@ if [ "${PEROHUB_SKIP_SKILLS:-0}" != "1" ]; then
   "$INSTALL_DIR/perohub-cli" skills sync
 fi
 
-echo "完成！运行 'perohub-cli auth login'（本机）或 'perohub-cli auth login --remote --no-wait'（远程）开始使用。"
+echo "完成！运行 'perohub-cli auth login'（终端交互）或 'perohub-cli auth login --no-wait'（OpenChamber / Agent 两步授权）开始使用。"

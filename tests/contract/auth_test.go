@@ -1,10 +1,12 @@
 package contract_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"time"
 
 	"github.com/peroperogames/perohub-cli/internal/auth"
+	"github.com/peroperogames/perohub-cli/internal/cli"
 	"github.com/peroperogames/perohub-cli/internal/config"
 	"github.com/peroperogames/perohub-cli/internal/output"
 )
@@ -261,6 +264,86 @@ func TestAuthRemoteOpenChamberFlowAndGuards(t *testing.T) {
 	if strings.Contains(stdout, issuedJWT) {
 		t.Fatalf("JWT leaked into stdout!")
 	}
+
+	// 5. 终端交互式 auth login 统一走静态回执页（不监听本地端口），自动拉起浏览器并从 stdin 接收回执完成登录
+	env2 := setupTestEnv(t, srv.URL, srv.URL, srv.URL, srv.URL)
+	env2.httpClient = srv.Client()
+	pr, pw := io.Pipe()
+	var outBuf, errBuf bytes.Buffer
+	interactiveCode := cli.ExecuteWithDeps(context.Background(), []string{
+		"--profile", env2.profile.Name,
+		"--config-dir", env2.configDir,
+		"--credential-dir", env2.credDir,
+		"auth", "login", "--qr=false",
+	}, cli.Deps{
+		Stdin:        pr,
+		Stdout:       &outBuf,
+		Stderr:       &errBuf,
+		HTTPClient:   srv.Client(),
+		DownloadHTTP: srv.Client(),
+		OpenBrowser: func(openedURL string) error {
+			go func() {
+				defer pw.Close()
+				sIdx := strings.Index(openedURL, "state=")
+				if sIdx < 0 {
+					return
+				}
+				st := strings.SplitN(openedURL[sIdx+len("state="):], "&", 2)[0]
+				p, _ := json.Marshal(map[string]string{"code": "feishu_once_code", "state": st})
+				_, _ = pw.Write([]byte("phcode_" + base64.RawURLEncoding.EncodeToString(p) + "\n"))
+			}()
+			return nil
+		},
+	})
+	if interactiveCode != output.ExitOK {
+		t.Fatalf("interactive static-receipt login failed: code=%d stderr=%s", interactiveCode, errBuf.String())
+	}
+	interData := decodeMap(t, outBuf.String())["data"].(map[string]any)
+	if interData["mode"] != "receipt_interactive" || interData["userId"] != "305" {
+		t.Fatalf("unexpected interactive login data: %+v", interData)
+	}
+
+	// 6. auth handoff-export 同样走静态回执页且绝不落本机盘
+	env3 := setupTestEnv(t, srv.URL, srv.URL, srv.URL, srv.URL)
+	env3.httpClient = srv.Client()
+	pr3, pw3 := io.Pipe()
+	var outBuf3, errBuf3 bytes.Buffer
+	handoffCode := cli.ExecuteWithDeps(context.Background(), []string{
+		"--profile", env3.profile.Name,
+		"--config-dir", env3.configDir,
+		"--credential-dir", env3.credDir,
+		"auth", "handoff-export", "--qr=false",
+	}, cli.Deps{
+		Stdin:        pr3,
+		Stdout:       &outBuf3,
+		Stderr:       &errBuf3,
+		HTTPClient:   srv.Client(),
+		DownloadHTTP: srv.Client(),
+		OpenBrowser: func(openedURL string) error {
+			go func() {
+				defer pw3.Close()
+				sIdx := strings.Index(openedURL, "state=")
+				if sIdx < 0 {
+					return
+				}
+				st := strings.SplitN(openedURL[sIdx+len("state="):], "&", 2)[0]
+				p, _ := json.Marshal(map[string]string{"code": "feishu_once_code", "state": st})
+				_, _ = pw3.Write([]byte("phcode_" + base64.RawURLEncoding.EncodeToString(p) + "\n"))
+			}()
+			return nil
+		},
+	})
+	if handoffCode != output.ExitOK {
+		t.Fatalf("handoff-export failed: code=%d stderr=%s", handoffCode, errBuf3.String())
+	}
+	var envHandoff auth.HandoffEnvelope
+	if err := json.Unmarshal([]byte(outBuf3.String()), &envHandoff); err != nil || envHandoff.Token != issuedJWT {
+		t.Fatalf("unexpected handoff envelope: err=%v out=%s", err, outBuf3.String())
+	}
+	// 确认 handoff-export 未将凭据落在本机目录
+	if saved, _ := auth.NewCredentialStore(env3.credDir).ListForSource(auth.SourceFromProfile(env3.profile)); len(saved) != 0 {
+		t.Fatalf("handoff-export must not save credentials locally, found %d", len(saved))
+	}
 }
 
 func TestAuthIdentitySourceBindingMismatch(t *testing.T) {
@@ -288,11 +371,5 @@ func TestAuthIdentitySourceBindingMismatch(t *testing.T) {
 		defCfg.Profiles["prod"].RemoteCallbackURL != "https://perohub.peropero.net/cli-auth/callback" ||
 		defCfg.Profiles["test"].RemoteCallbackURL != "https://test-perohub.peropero.net/cli-auth/callback" {
 		t.Fatalf("unexpected default Feishu app / remote callback config: %+v", defCfg.Profiles)
-	}
-
-	// 校验 --redirect-uri 拒绝非回环地址
-	code, _, stderr := env.runCLI("", "auth", "login", "--redirect-uri", "https://evil.example.com/callback", "--no-browser")
-	if code != output.ExitValidation || !strings.Contains(stderr, "invalid_loopback_uri") {
-		t.Fatalf("expected invalid_loopback_uri for non-loopback --redirect-uri, got code=%d stderr=%s", code, stderr)
 	}
 }

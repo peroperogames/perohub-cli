@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -88,7 +87,7 @@ func ValidateRemoteCallbackURL(raw string, allowInsecureHTTP bool) (string, erro
 	if p == "/auth/callback" || p == "/api/auth/feishu/callback" {
 		return "", output.NewError(output.ExitValidation, "validation", "forbidden_web_callback",
 			fmt.Sprintf("禁止复用现有 Web 登录回调路径 %q（LoginCallback 会自动消费 code 并清空地址栏）", raw),
-			"请在飞书应用白名单登记独立的静态回执页路径（例如 /cli-auth/callback），或使用 SSH 端口转发 + 本机回环回调")
+			"请在飞书应用白名单登记独立的静态回执页路径（例如 /cli-auth/callback）")
 	}
 	return u.String(), nil
 }
@@ -197,144 +196,19 @@ func (m *Manager) ExchangeLarkCode(ctx context.Context, profile config.Profile, 
 	}, nil
 }
 
-// LoginLoopback 在本机启动一次性回环 HTTP 回调监听并完成独立 CLI 会话登录。
-func (m *Manager) LoginLoopback(ctx context.Context, profile config.Profile, accountAlias string, saveToStore bool, onReady func(authURL string)) (*StoredCredential, error) {
-	redirectURI := strings.TrimSpace(profile.CLIRedirectURI)
-	if redirectURI == "" {
-		redirectURI = fmt.Sprintf("http://127.0.0.1:%d/callback", config.DefaultLoopbackPort)
-	}
-	u, err := url.Parse(redirectURI)
-	if err != nil || (u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost") {
-		return nil, output.NewError(output.ExitValidation, "validation", "invalid_loopback_uri",
-			fmt.Sprintf("本机回环回调地址必须指向 127.0.0.1 或 localhost，当前为 %q", redirectURI), "")
-	}
-	listenAddr := u.Host
-	if u.Port() == "" {
-		listenAddr = net.JoinHostPort(u.Hostname(), "0")
-	}
-	ln, err := net.Listen("tcp", listenAddr)
-	if err != nil {
-		return nil, output.NewError(output.ExitError, "network", "loopback_bind_failed",
-			fmt.Sprintf("无法监听回环回调端口 %s: %v", listenAddr, err),
-			"请确认端口未被占用，或在远程环境下改用 perohub-cli auth login --remote --no-wait")
-	}
-	defer ln.Close()
-
-	// 若端口为 0，则将实际分配端口回写到 redirectURI（方便自动化测试）
-	if u.Port() == "" || u.Port() == "0" {
-		_, actualPort, _ := net.SplitHostPort(ln.Addr().String())
-		u.Host = net.JoinHostPort(u.Hostname(), actualPort)
-		redirectURI = u.String()
-	}
-
-	state, err := RandomState()
-	if err != nil {
-		return nil, err
-	}
-	authURL, err := BuildFeishuAuthURL(profile, redirectURI, state)
-	if err != nil {
-		return nil, err
-	}
-
-	type cbResult struct {
-		code string
-		err  error
-	}
-	ch := make(chan cbResult, 1)
-
-	mux := http.NewServeMux()
-	callbackPath := u.Path
-	if callbackPath == "" {
-		callbackPath = "/callback"
-	}
-	mux.HandleFunc(callbackPath, func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		if errCode := q.Get("error"); errCode != "" {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = w.Write([]byte("Perohub CLI 登录未完成：飞书授权已取消。请关闭此页面。"))
-			select {
-			case ch <- cbResult{err: output.NewError(output.ExitAuth, "authentication", "feishu_denied", "飞书授权被取消或拒绝", "")}:
-			default:
-			}
-			return
-		}
-		gotState := q.Get("state")
-		if subtle.ConstantTimeCompare([]byte(gotState), []byte(state)) != 1 {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = w.Write([]byte("Perohub CLI 登录失败：state 校验不通过。请重新发起登录。"))
-			select {
-			case ch <- cbResult{err: output.NewError(output.ExitAuth, "authentication", "state_mismatch", "OAuth 回调 state 校验失败", "")}:
-			default:
-			}
-			return
-		}
-		code := q.Get("code")
-		if code == "" {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = w.Write([]byte("Perohub CLI 登录失败：缺少 code 参数。"))
-			select {
-			case ch <- cbResult{err: output.NewError(output.ExitAuth, "authentication", "missing_code", "OAuth 回调缺少 code 参数", "")}:
-			default:
-			}
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("<!doctype html><html><body><h3>Perohub CLI 授权已接收</h3><p>可以关闭此标签页并返回终端。</p></body></html>"))
-		select {
-		case ch <- cbResult{code: code}:
-		default:
-		}
-	})
-
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	go func() {
-		_ = srv.Serve(ln)
-	}()
-	defer func() {
-		shutCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(shutCtx)
-	}()
-
-	if onReady != nil {
-		onReady(authURL)
-	}
-
-	select {
-	case <-ctx.Done():
-		return nil, output.NewError(output.ExitAuth, "authentication", "login_timeout",
-			"等待飞书回调超时或已取消", "请重新运行 perohub-cli auth login")
-	case res := <-ch:
-		if res.err != nil {
-			return nil, res.err
-		}
-		cred, err := m.ExchangeLarkCode(ctx, profile, res.code, state, accountAlias)
-		if err != nil {
-			return nil, err
-		}
-		if saveToStore {
-			if err := m.Store.Save(cred); err != nil {
-				return nil, err
-			}
-		}
-		return cred, nil
-	}
-}
-
 func pendingRemoteKey(source IdentitySource) string {
 	return "pending_remote_" + source.SourceID()
 }
 
-// StartRemoteLogin 启动远程 OpenChamber 两步授权：保存一次性 state 并生成飞书授权链接与二维码。
+// StartRemoteLogin 启动静态回执页 OAuth 授权：保存一次性 state 并生成飞书授权链接与二维码。
 func (m *Manager) StartRemoteLogin(profile config.Profile, remoteCallbackURL, accountAlias string, includeQR bool) (*RemoteStartResult, error) {
 	if strings.TrimSpace(remoteCallbackURL) == "" {
 		remoteCallbackURL = strings.TrimSpace(profile.RemoteCallbackURL)
 	}
 	if remoteCallbackURL == "" {
 		return nil, output.NewError(output.ExitValidation, "validation", "remote_callback_missing",
-			"未配置远程独立静态回执页地址（remoteCallbackUrl）",
-			"请传入 --remote-callback-url <已登记的静态回执页 URL>，或改用 SSH 端口转发 + 本机回环回调 / auth handoff-export + auth import")
+			"未配置独立静态回执页地址（remoteCallbackUrl）",
+			"请传入 --remote-callback-url <已登记的静态回执页 URL>，或通过 perohub-cli config pin --remote-callback-url 配置")
 	}
 	validatedCB, err := ValidateRemoteCallbackURL(remoteCallbackURL, profile.AllowInsecureHTTP)
 	if err != nil {
@@ -384,15 +258,20 @@ func (m *Manager) StartRemoteLogin(profile config.Profile, remoteCallbackURL, ac
 	}, nil
 }
 
-// CompleteRemoteLogin 消费远程静态回执页返回的一次性回执，校验 state 与 TTL 后向 pero-user 换取独立 CLI 会话。
+// CompleteRemoteLogin 消费静态回执页返回的一次性回执，校验 state 与 TTL 后向 pero-user 换取独立 CLI 会话并落盘。
 func (m *Manager) CompleteRemoteLogin(ctx context.Context, profile config.Profile, receiptRaw string) (*StoredCredential, error) {
+	return m.CompleteRemoteLoginWithOptions(ctx, profile, receiptRaw, true)
+}
+
+// CompleteRemoteLoginWithOptions 消费静态回执页返回的一次性回执；saveToStore=false 时仅返回新签发凭据不落本机盘（供 handoff-export 使用）。
+func (m *Manager) CompleteRemoteLoginWithOptions(ctx context.Context, profile config.Profile, receiptRaw string, saveToStore bool) (*StoredCredential, error) {
 	source := SourceFromProfile(profile)
 	key := pendingRemoteKey(source)
 	rawPending, err := m.Store.Backend.Read(key)
 	if err != nil {
 		return nil, output.NewError(output.ExitAuth, "authentication", "no_pending_remote_login",
-			"未找到待完成的远程登录状态（可能已过期或已被消费）",
-			"请先执行 perohub-cli auth login --remote --no-wait 重新发起授权")
+			"未找到待完成的登录状态（可能已过期或已被消费）",
+			"请先执行 perohub-cli auth login 或 perohub-cli auth login --no-wait 重新发起授权")
 	}
 	// 一次性使用：无论后续校验是否通过，立即删除待消费 state。
 	_ = m.Store.Backend.Delete(key)
@@ -400,7 +279,7 @@ func (m *Manager) CompleteRemoteLogin(ctx context.Context, profile config.Profil
 	var pending PendingRemoteState
 	if err := json.Unmarshal(rawPending, &pending); err != nil {
 		return nil, output.NewError(output.ExitAuth, "authentication", "invalid_pending_state",
-			"本地待完成登录状态损坏", "请重新运行 perohub-cli auth login --remote --no-wait")
+			"本地待完成登录状态损坏", "请重新运行 perohub-cli auth login 或 perohub-cli auth login --no-wait")
 	}
 	if pending.Source != source {
 		return nil, output.NewError(output.ExitAuth, "authentication", "identity_source_mismatch",
@@ -408,7 +287,7 @@ func (m *Manager) CompleteRemoteLogin(ctx context.Context, profile config.Profil
 	}
 	if m.now().Unix() > pending.ExpiresAt {
 		return nil, output.NewError(output.ExitAuth, "authentication", "state_expired",
-			"远程登录授权已超过 5 分钟有效期，已作废", "请重新运行 perohub-cli auth login --remote --no-wait")
+			"登录授权已超过 5 分钟有效期，已作废", "请重新运行 perohub-cli auth login 或 perohub-cli auth login --no-wait")
 	}
 
 	code, gotState, err := ParseRemoteReceipt(receiptRaw)
@@ -417,16 +296,18 @@ func (m *Manager) CompleteRemoteLogin(ctx context.Context, profile config.Profil
 	}
 	if subtle.ConstantTimeCompare([]byte(gotState), []byte(pending.State)) != 1 {
 		return nil, output.NewError(output.ExitAuth, "authentication", "state_mismatch",
-			"远程登录回执的 state 与本次请求不匹配，已拒绝换码",
-			"请重新运行 perohub-cli auth login --remote --no-wait")
+			"登录回执的 state 与本次请求不匹配，已拒绝换码",
+			"请重新运行 perohub-cli auth login 或 perohub-cli auth login --no-wait")
 	}
 
 	cred, err := m.ExchangeLarkCode(ctx, profile, code, gotState, pending.AccountAlias)
 	if err != nil {
 		return nil, err
 	}
-	if err := m.Store.Save(cred); err != nil {
-		return nil, err
+	if saveToStore {
+		if err := m.Store.Save(cred); err != nil {
+			return nil, err
+		}
 	}
 	return cred, nil
 }

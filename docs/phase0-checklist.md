@@ -4,12 +4,10 @@
 
 在启用线上实境登录与 L2/L3 实境验收前，逐项跟踪以下运行条件：
 
-- [ ] **1. 现有 Perohub 飞书应用（`cli_a3d1f4db45fa500e`）OAuth 回调白名单核实**
-  - `perohub-cli` 复用与 Perohub 完全相同的飞书应用，无需新建应用：
-    - [x] `https://test-perohub.peropero.net/cli-auth/callback`（测试远程静态回执页，已实境登录验证通过）
-    - [x] `https://perohub.peropero.net/cli-auth/callback`（生产远程静态回执页，已实境登录验证通过）
-    - [ ] `http://127.0.0.1:18923/callback`（本机工作站回环主路径；待在 macOS / Windows 实机验证并在飞书开放平台确认已登记；如需自定义端口可用 `--redirect-uri` 或 `config pin --cli-redirect-uri`）
-    - [ ] （可选）`http://localhost:18923/callback`
+- [x] **1. 现有 Perohub 飞书应用（`cli_a3d1f4db45fa500e`）OAuth 回调白名单核实**
+  - `perohub-cli` 复用与 Perohub 完全相同的飞书应用，本机与远程统一走独立静态回执页（不使用 `127.0.0.1` 本地回环回调，无需在飞书额外登记本地端口）：
+    - [x] `https://test-perohub.peropero.net/cli-auth/callback`（测试环境静态回执页，已实境登录验证通过）
+    - [x] `https://perohub.peropero.net/cli-auth/callback`（生产环境静态回执页，已实境登录验证通过）
 - [x] **2. 在 `perohub-web` 静态挂载独立回执页 `/cli-auth/callback`（不改动现有 `/auth/callback`）**
   - 已通过 `peroperogames/perohub` PR #681 落地并上线至测试环境（`v0.0.652`）与生产环境（`v0.0.653`）。
   - 实测返回 HTTP 200、`Cache-Control: no-store`、`Referrer-Policy: no-referrer`，外置 `/cli-auth/callback.js` 满足 `script-src 'self'` CSP 策略，nginx 关闭 `access_log` 防记录 code，不经手 `perohub-api` 与 `pero-user`。

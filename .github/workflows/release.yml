@@ -90,7 +90,7 @@ jobs:
           面向 AI Agent 与策划、美术、运营同事的 Perohub 单二进制命令行工具及 10 个内置 `perohub-*` Skills。
 
           ### 亮点
-          - **独立 CLI OAuth 会话**：支持本机固定回环与远程 OpenChamber 静态回执（`/cli-auth/callback`），内置 Unix/Windows 跨进程续期锁、OS 密钥链/DPAPI 保护与共享宿主机多账号隔离。
+          - **独立 CLI OAuth 会话**：本机与远程统一使用独立静态回执页（`/cli-auth/callback`，无需本地回调端口），内置 Unix/Windows 跨进程续期锁、OS 密钥链/DPAPI 保护与共享宿主机多账号隔离。
           - **编译期不可绕过安全门禁**：统一 JSON/Table 输出契约与退出码（`0/1/2/3/4/10`）、Preview-Bound `confirmToken` 确认与生产写硬锁。
           - **全量 CreateHub 197 条接口覆盖** + `assets`/`task`/`admin`/`data`/`partner`/`music`/`hr`/`finance`/`host` 业务域与 multipart 上传支持。
 
