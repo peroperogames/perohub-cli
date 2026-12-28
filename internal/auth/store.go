@@ -346,7 +346,7 @@ func (s *CredentialStore) Resolve(source IdentitySource, explicitAccount string)
 	if len(all) == 0 {
 		return nil, output.NewError(output.ExitAuth, "authentication", "not_logged_in",
 			fmt.Sprintf("当前环境（%s）尚未登录", source.HostOrigin),
-			"请运行 perohub-cli auth login（本机）或 perohub-cli auth login --remote --no-wait（远程 OpenChamber）")
+			"请运行 perohub-cli auth login（终端交互）或 perohub-cli auth login --no-wait（Agent / 远程 OpenChamber 两步授权）")
 	}
 	if len(all) > 1 {
 		var choices []string
@@ -359,7 +359,7 @@ func (s *CredentialStore) Resolve(source IdentitySource, explicitAccount string)
 		}
 		return nil, output.NewError(output.ExitAuth, "authentication", "ambiguous_account",
 			fmt.Sprintf("当前凭据空间存在 %d 个已登录账号（%s），共享宿主机模式下禁止隐式猜测", len(all), strings.Join(choices, ", ")),
-			"请显式指定 --account <id>、环境变量 PEROHUB_ACCOUNT，或执行 perohub-cli context use --account <id>；也可通过 --credential-dir / PEROHUB_CREDENTIAL_DIR 隔离个人凭据空间")
+			"请显式指定 --account <id>、环境变量 PEROHUB_ACCOUNT，或执行 perohub-cli context use --set-account <id>；也可通过 --credential-dir / PEROHUB_CREDENTIAL_DIR 隔离个人凭据空间")
 	}
 	return all[0], nil
 }

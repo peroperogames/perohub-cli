@@ -30,7 +30,6 @@ const (
 	DefaultTestHostOrigin = "https://test-perohub.peropero.net"
 	DefaultFeishuAppID    = "cli_a3d1f4db45fa500e"
 	DefaultFeishuAuthURL  = "https://accounts.feishu.cn/open-apis/authen/v1/authorize"
-	DefaultLoopbackPort   = 18923
 )
 
 // ServiceTarget 标识路由目标键。
@@ -57,7 +56,6 @@ type Profile struct {
 	PeroUserURL            string            `json:"peroUserUrl"`
 	FeishuAppID            string            `json:"feishuAppId"`
 	FeishuAuthorizationURL string            `json:"feishuAuthorizationUrl"`
-	CLIRedirectURI         string            `json:"cliRedirectUri,omitempty"`
 	RemoteCallbackURL      string            `json:"remoteCallbackUrl,omitempty"`
 	DeployedModules        []string          `json:"deployedModules,omitempty"`
 	ServiceBases           map[string]string `json:"serviceBases"`
@@ -93,7 +91,6 @@ func DefaultConfig() *Config {
 				PeroUserURL:            "https://api.admin.dev.peropero.net/user",
 				FeishuAppID:            DefaultFeishuAppID,
 				FeishuAuthorizationURL: DefaultFeishuAuthURL,
-				CLIRedirectURI:         fmt.Sprintf("http://127.0.0.1:%d/callback", DefaultLoopbackPort),
 				RemoteCallbackURL:      DefaultProdHostOrigin + "/cli-auth/callback",
 				DeployedModules:        []string{"admin", "createhub", "data", "resource", "task"},
 				ServiceBases: map[string]string{
@@ -113,7 +110,6 @@ func DefaultConfig() *Config {
 				PeroUserURL:            "https://api.admin.dev.peropero.net/user",
 				FeishuAppID:            DefaultFeishuAppID,
 				FeishuAuthorizationURL: DefaultFeishuAuthURL,
-				CLIRedirectURI:         fmt.Sprintf("http://127.0.0.1:%d/callback", DefaultLoopbackPort),
 				RemoteCallbackURL:      DefaultTestHostOrigin + "/cli-auth/callback",
 				DeployedModules:        []string{"admin", "createhub", "data", "hr", "partner", "personal", "resource", "task"},
 				ServiceBases: map[string]string{
@@ -135,7 +131,6 @@ func DefaultConfig() *Config {
 				PeroUserURL:            "http://127.0.0.1:8000",
 				FeishuAppID:            DefaultFeishuAppID,
 				FeishuAuthorizationURL: DefaultFeishuAuthURL,
-				CLIRedirectURI:         fmt.Sprintf("http://127.0.0.1:%d/callback", DefaultLoopbackPort),
 				RemoteCallbackURL:      "http://127.0.0.1:5173/cli-auth/callback",
 				DeployedModules:        []string{"admin", "createhub", "data", "hr", "partner", "personal", "resource", "task"},
 				ServiceBases: map[string]string{

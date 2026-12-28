@@ -1,8 +1,9 @@
 package cli
 
 import (
-	"context"
+	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -20,7 +21,7 @@ import (
 func newAuthCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "auth",
-		Short: "管理独立 Perohub CLI OAuth 会话（本机回环 / 远程静态回执 / 跨机导出导入）",
+		Short: "管理独立 Perohub CLI OAuth 会话（静态回执页登录 / 跨机导出导入）",
 	}
 	cmd.AddCommand(
 		newAuthLoginCmd(deps, flags),
@@ -38,15 +39,13 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 		remote            bool
 		noWait            bool
 		completeStdin     bool
-		redirectURI       string
 		remoteCallbackURL string
 		noBrowser         bool
 		includeQR         bool
-		timeoutSec        int
 	)
 	cmd := &cobra.Command{
 		Use:   "login",
-		Short: "登录 Perohub 并建立独立 CLI 会话（严禁复用浏览器 Token）",
+		Short: "通过独立静态回执页登录 Perohub 并建立独立 CLI 会话（严禁复用浏览器 Token）",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := loadRuntime(deps, flags)
 			if err != nil {
@@ -57,7 +56,7 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 				return err
 			}
 
-			// 远程两步授权第 2 步：从 stdin 读取一次性回执并向 pero-user 换取独立 sid 会话
+			// 两步授权第 2 步：从 stdin 读取一次性回执并向 pero-user 换取独立 sid 会话
 			if completeStdin {
 				raw, rErr := io.ReadAll(io.LimitReader(deps.Stdin, 64*1024))
 				if rErr != nil {
@@ -69,7 +68,7 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 				}
 				return rt.writeOK(nil, map[string]any{
 					"loggedIn":    true,
-					"mode":        "remote_complete",
+					"mode":        "receipt_complete",
 					"account":     cred.Account,
 					"userId":      cred.UserID,
 					"displayName": cred.DisplayName,
@@ -78,7 +77,7 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 				}, nil, nil)
 			}
 
-			// 远程两步授权第 1 步（面向远程 OpenChamber 非技术同事）
+			// 两步授权第 1 步（面向远程 OpenChamber / AI Agent，--remote 作为 --no-wait 兼容别名）
 			if remote || noWait {
 				startRes, sErr := rt.authMgr.StartRemoteLogin(profile, remoteCallbackURL, rt.account, includeQR)
 				if sErr != nil {
@@ -87,37 +86,34 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 				return rt.writeOK(nil, startRes, nil, nil)
 			}
 
-			// 本机主路径：专用固定回环 OAuth 回调
-			if strings.TrimSpace(redirectURI) != "" {
-				profile.CLIRedirectURI = strings.TrimSpace(redirectURI)
+			// 终端交互模式：统一走独立静态回执页（<hostOrigin>/cli-auth/callback），无需本地端口监听
+			startRes, sErr := rt.authMgr.StartRemoteLogin(profile, remoteCallbackURL, rt.account, includeQR)
+			if sErr != nil {
+				return sErr
 			}
-			if timeoutSec <= 0 {
-				timeoutSec = 180
+			fmt.Fprintf(deps.Stderr, "请在浏览器中打开以下链接完成 Perohub 独立 CLI 登录：\n%s\n", startRes.AuthURL)
+			if includeQR && startRes.QRText != "" {
+				fmt.Fprintln(deps.Stderr, startRes.QRText)
 			}
-			loginCtx, cancel := context.WithTimeout(cmd.Context(), time.Duration(timeoutSec)*time.Second)
-			defer cancel()
-
-			cred, lErr := rt.authMgr.LoginLoopback(loginCtx, profile, rt.account, true, func(authURL string) {
-				fmt.Fprintf(deps.Stderr, "请在浏览器中打开以下链接完成 Perohub 独立 CLI 登录：\n%s\n", authURL)
-				if includeQR {
-					if qr, qErr := auth.RenderQRCodeText(authURL); qErr == nil {
-						fmt.Fprintln(deps.Stderr, qr)
-					}
+			if !noBrowser {
+				openFn := deps.OpenBrowser
+				if openFn == nil {
+					openFn = openSystemBrowser
 				}
-				if !noBrowser {
-					openFn := deps.OpenBrowser
-					if openFn == nil {
-						openFn = openSystemBrowser
-					}
-					_ = openFn(authURL)
-				}
-			})
-			if lErr != nil {
-				return lErr
+				_ = openFn(startRes.AuthURL)
+			}
+			fmt.Fprint(deps.Stderr, "完成飞书授权后，请复制回执页中的一次性回执（phcode_...）粘贴到此处并按回车：")
+			receiptLine, rErr := readReceiptLine(deps.Stdin)
+			if rErr != nil {
+				return rErr
+			}
+			cred, cErr := rt.authMgr.CompleteRemoteLogin(cmd.Context(), profile, receiptLine)
+			if cErr != nil {
+				return cErr
 			}
 			return rt.writeOK(nil, map[string]any{
 				"loggedIn":    true,
-				"mode":        "loopback",
+				"mode":        "receipt_interactive",
 				"account":     cred.Account,
 				"userId":      cred.UserID,
 				"displayName": cred.DisplayName,
@@ -126,14 +122,12 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 			}, nil, nil)
 		},
 	}
-	cmd.Flags().BoolVar(&remote, "remote", false, "启动远程 OpenChamber 两步授权（使用独立静态回执页）")
-	cmd.Flags().BoolVar(&noWait, "no-wait", false, "输出授权链接后立即退出，供下一轮 --complete-stdin 完成换票")
+	cmd.Flags().BoolVar(&remote, "remote", false, "兼容参数：等同 --no-wait，输出授权链接后立即退出供两步授权")
+	cmd.Flags().BoolVar(&noWait, "no-wait", false, "输出授权链接与二维码后立即退出，供下一轮 --complete-stdin 完成换票")
 	cmd.Flags().BoolVar(&completeStdin, "complete-stdin", false, "从 stdin 读取独立静态回执页的一次性回执并换取独立会话")
-	cmd.Flags().StringVar(&redirectURI, "redirect-uri", "", "可选：覆盖本机回环回调地址（仅限 127.0.0.1 或 localhost，须已登记在飞书应用白名单）")
 	cmd.Flags().StringVar(&remoteCallbackURL, "remote-callback-url", "", "可选：覆盖飞书白名单已登记的独立静态回执页 URL（默认 <hostOrigin>/cli-auth/callback，禁止 /auth/callback）")
 	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "不自动拉起系统浏览器")
 	cmd.Flags().BoolVar(&includeQR, "qr", true, "在输出中附带终端二维码")
-	cmd.Flags().IntVar(&timeoutSec, "timeout", 180, "本机回调等待超时秒数")
 	return cmd
 }
 
@@ -276,13 +270,13 @@ func newAuthQRCodeCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 
 func newAuthHandoffExportCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 	var (
-		redirectURI string
-		noBrowser   bool
-		timeoutSec  int
+		remoteCallbackURL string
+		noBrowser         bool
+		includeQR         bool
 	)
 	cmd := &cobra.Command{
 		Use:   "handoff-export",
-		Short: "在本机签发一个全新独立会话并输出 JSON（不落本机盘），供远端 auth import --stdin 导入",
+		Short: "通过静态回执页签发一个全新独立会话并输出 JSON（不落本机盘），供远端 auth import --stdin 导入",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := loadRuntime(deps, flags)
 			if err != nil {
@@ -292,26 +286,30 @@ func newAuthHandoffExportCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if strings.TrimSpace(redirectURI) != "" {
-				profile.CLIRedirectURI = strings.TrimSpace(redirectURI)
+
+			startRes, err := rt.authMgr.StartRemoteLogin(profile, remoteCallbackURL, rt.account, includeQR)
+			if err != nil {
+				return err
 			}
-			if timeoutSec <= 0 {
-				timeoutSec = 180
+			fmt.Fprintf(deps.Stderr, "请完成一次全新的飞书授权（专供远端独立会话，不与本机共享）：\n%s\n", startRes.AuthURL)
+			if includeQR && startRes.QRText != "" {
+				fmt.Fprintln(deps.Stderr, startRes.QRText)
 			}
-			loginCtx, cancel := context.WithTimeout(cmd.Context(), time.Duration(timeoutSec)*time.Second)
-			defer cancel()
+			if !noBrowser {
+				openFn := deps.OpenBrowser
+				if openFn == nil {
+					openFn = openSystemBrowser
+				}
+				_ = openFn(startRes.AuthURL)
+			}
+			fmt.Fprint(deps.Stderr, "完成授权后，请复制回执页中的一次性回执（phcode_...）粘贴到此处并按回车：")
+			receiptLine, err := readReceiptLine(deps.Stdin)
+			if err != nil {
+				return err
+			}
 
 			// saveToStore=false：绝不落本机盘，保证远端独占该独立 sid
-			cred, err := rt.authMgr.LoginLoopback(loginCtx, profile, rt.account, false, func(authURL string) {
-				fmt.Fprintf(deps.Stderr, "请完成一次全新的飞书授权（专供远端独立会话，不与本机共享）：\n%s\n", authURL)
-				if !noBrowser {
-					openFn := deps.OpenBrowser
-					if openFn == nil {
-						openFn = openSystemBrowser
-					}
-					_ = openFn(authURL)
-				}
-			})
+			cred, err := rt.authMgr.CompleteRemoteLoginWithOptions(cmd.Context(), profile, receiptLine, false)
 			if err != nil {
 				return err
 			}
@@ -334,10 +332,19 @@ func newAuthHandoffExportCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&redirectURI, "redirect-uri", "", "可选：覆盖本机回环回调地址（仅限 127.0.0.1 或 localhost）")
+	cmd.Flags().StringVar(&remoteCallbackURL, "remote-callback-url", "", "可选：覆盖飞书白名单已登记的独立静态回执页 URL（默认 <hostOrigin>/cli-auth/callback）")
 	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "不自动拉起系统浏览器")
-	cmd.Flags().IntVar(&timeoutSec, "timeout", 180, "等待本机回调超时秒数")
+	cmd.Flags().BoolVar(&includeQR, "qr", true, "在输出中附带终端二维码")
 	return cmd
+}
+
+func readReceiptLine(r io.Reader) (string, error) {
+	br := bufio.NewReader(io.LimitReader(r, 64*1024))
+	line, err := br.ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	return strings.TrimSpace(line), nil
 }
 
 func newAuthImportCmd(deps Deps, flags *GlobalFlags) *cobra.Command {

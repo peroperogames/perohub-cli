@@ -23,7 +23,7 @@ func TestSkillsSyncPreservesExternalSkills(t *testing.T) {
 		t.Fatalf("skills sync failed: code=%d stderr=%s", code, stderr)
 	}
 
-	// 验证首批 5 个受管技能均已安装
+	// 验证全部内置受管技能均已安装
 	for _, name := range skillassets.ManagedSkillNames {
 		p := filepath.Join(skillsDir, name, "SKILL.md")
 		if _, err := os.Stat(p); err != nil {

@@ -54,7 +54,6 @@ func setupTestEnv(t *testing.T, hostOrigin, peroUserURL, legacyCreateBase, legac
 		PeroUserURL:            peroUserURL,
 		FeishuAppID:            config.DefaultFeishuAppID,
 		FeishuAuthorizationURL: config.DefaultFeishuAuthURL,
-		CLIRedirectURI:         "http://127.0.0.1:0/callback",
 		RemoteCallbackURL:      "https://perohub.peropero.net/cli-auth/callback",
 		DeployedModules:        []string{"admin", "createhub", "data", "finance", "hr", "partner", "personal", "resource", "task"},
 		ServiceBases: map[string]string{
