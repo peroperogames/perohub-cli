@@ -1,0 +1,934 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "tools/schema-sync (three-way verified: source routes x OpenAPI x risk annotations)",
+  "operations": [
+    {
+      "id": "host.me",
+      "domain": "host",
+      "serviceTarget": "host",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/me",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "获取当前登录成员在 Perohub 底座中的资料、管理员身份与模块入口权限",
+      "sourceRef": "host/server/me/me-routes.ts"
+    },
+    {
+      "id": "host.projects.list",
+      "domain": "host",
+      "serviceTarget": "host",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/:moduleId/projects",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "列出当前用户在指定模块下可进入的项目列表",
+      "sourceRef": "host/server/projects/project-routes.ts",
+      "pathParams": [
+        { "name": "moduleId", "type": "string", "required": true, "description": "模块 ID，如 createhub、task、admin、data" }
+      ]
+    },
+    {
+      "id": "host.directory.search",
+      "domain": "host",
+      "serviceTarget": "host",
+      "protocol": "perohub-rest",
+      "method": "POST",
+      "pathTemplate": "/api/v1/directory/users/search",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "按姓名或关键词检索活跃成员并解析统一 userId（只读 POST）",
+      "sourceRef": "host/server/identity/directory-routes.ts",
+      "bodyParams": [
+        { "name": "query", "type": "string", "required": true, "description": "搜索关键词（最多 50 字符）" }
+      ]
+    },
+    {
+      "id": "host.module.permissions.project",
+      "domain": "host",
+      "serviceTarget": "host",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/:moduleId/projects/:projectId/perohub/permissions",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "查询当前用户在仓内模块某项目下的实时权限点列表",
+      "sourceRef": "packages/host-sdk/src/paths.ts",
+      "pathParams": [
+        { "name": "moduleId", "type": "string", "required": true },
+        { "name": "projectId", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "host.module.permissions.platform",
+      "domain": "host",
+      "serviceTarget": "host",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/:moduleId/perohub/permissions",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "查询当前用户在仓内模块平台级视图下的实时权限点列表",
+      "sourceRef": "packages/host-sdk/src/paths.ts",
+      "pathParams": [
+        { "name": "moduleId", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "create.directory.list",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/create/directory",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "列出 CreateHub 指定父目录下的子目录列表",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go",
+      "queryParams": [
+        { "name": "parent", "type": "integer", "required": true, "description": "父目录 ID（项目根目录 ID 即 projectId）" },
+        { "name": "participation_in_projects", "type": "boolean", "required": false }
+      ]
+    },
+    {
+      "id": "create.directory.get",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/create/directory/one",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "获取 CreateHub 单个目录详情",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go",
+      "queryParams": [
+        { "name": "id", "type": "integer", "required": true, "description": "目录 ID" }
+      ]
+    },
+    {
+      "id": "create.artwork.list",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/create/list",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "按目录、扩展名、标签或作者分页查询 CreateHub 作品列表",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go",
+      "queryParams": [
+        { "name": "dir_id", "type": "integer", "required": true, "description": "目录 ID（项目根目录 ID 即 projectId）" },
+        { "name": "page", "type": "integer", "required": false },
+        { "name": "size", "type": "integer", "required": false },
+        { "name": "get_child_dir_files", "type": "boolean", "required": false },
+        { "name": "keyword", "type": "string", "required": false },
+        { "name": "file_type", "type": "array", "required": false },
+        { "name": "tags", "type": "array", "required": false },
+        { "name": "artists", "type": "array", "required": false }
+      ]
+    },
+    {
+      "id": "create.artwork.get",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/create/one",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "获取单个 CreateHub 作品详情、文件列表与版本历史",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go",
+      "queryParams": [
+        { "name": "id", "type": "integer", "required": true, "description": "作品 ID" }
+      ]
+    },
+    {
+      "id": "create.artwork.history",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/create/history_file",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "查询作品指定历史版本的文件与附件信息",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go",
+      "queryParams": [
+        { "name": "file_id", "type": "integer", "required": true },
+        { "name": "version_ts", "type": "integer", "required": false }
+      ]
+    },
+    {
+      "id": "create.artwork.shortcuts",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/create/get_shortcut_list_by_file_id",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "查询作品关联的快捷方式列表",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go",
+      "queryParams": [
+        { "name": "file_id", "type": "integer", "required": true }
+      ]
+    },
+    {
+      "id": "create.notify.download",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "POST",
+      "pathTemplate": "/v1/create/notify/send_file_download_and_export",
+      "kind": "write",
+      "riskTier": "low-risk-write",
+      "idempotencyMode": "none",
+      "summary": "上报 CreateHub 文件下载审计并执行日/周异常下载检测（100710 预警）",
+      "notes": "CreateHub 不消费 Idempotency-Key；由 assets +pull 对每个实际下载的文件自动调用，增量跳过项绝不重复上报。",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go:200",
+      "bodyParams": [
+        { "name": "file_id", "type": "string", "required": true },
+        { "name": "action", "type": "string", "required": true, "enum": ["download_original_file", "spine_download", "download_by_convert_ext", "download_by_convert_ext_and_multi_handle", "copy_image", "export_data", "spine_export_animation"] },
+        { "name": "dir_id", "type": "integer", "required": false },
+        { "name": "version_ts", "type": "integer", "required": false },
+        { "name": "version_name_sub", "type": "string", "required": false },
+        { "name": "file_ext", "type": "string", "required": false }
+      ]
+    },
+    {
+      "id": "task.access",
+      "domain": "task",
+      "moduleId": "task",
+      "serviceTarget": "legacy-task",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/task/access",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "查询当前用户在任务项目范围内的查看、创建与管理权限",
+      "sourceRef": "internal/perohub/server/http/router/v1/task/task.go:15",
+      "queryParams": [
+        { "name": "scope_id", "type": "string", "required": true, "description": "项目 ID（正整数字符串）" }
+      ]
+    },
+    {
+      "id": "task.list",
+      "domain": "task",
+      "moduleId": "task",
+      "serviceTarget": "legacy-task",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/task/tasks",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "查询任务树形列表（注意：mine=true 会忽略 scope_id 与 group_by；is_context=true 仅补全树层级）",
+      "notes": "指定项目查本人任务应传 scope_id + assignee_ids=<selfUserId>；仅跨项目查本人任务时传 mine=true。",
+      "sourceRef": "internal/perohub/server/http/router/v1/task/task.go:16",
+      "queryParams": [
+        { "name": "scope_id", "type": "string", "required": false },
+        { "name": "mine", "type": "boolean", "required": false },
+        { "name": "q", "type": "string", "required": false },
+        { "name": "statuses", "type": "array", "required": false, "enum": ["todo", "in-progress", "review", "done"] },
+        { "name": "version_ids", "type": "array", "required": false },
+        { "name": "assignee_ids", "type": "array", "required": false },
+        { "name": "date_field", "type": "string", "required": false, "enum": ["start_date", "end_date", "overlap"] },
+        { "name": "date_from", "type": "string", "required": false },
+        { "name": "date_to", "type": "string", "required": false },
+        { "name": "include_undated", "type": "boolean", "required": false },
+        { "name": "sort_by", "type": "string", "required": false, "enum": ["sort_order", "title", "task_no", "status", "version", "version_id", "assignees", "created_at", "updated_at", "start_date", "end_date"] },
+        { "name": "sort_order", "type": "string", "required": false, "enum": ["asc", "desc"] },
+        { "name": "group_by", "type": "string", "required": false, "enum": ["none", "status", "assignee", "creator", "version", "start_date", "end_date", "created_at", "updated_at"] },
+        { "name": "cursor", "type": "string", "required": false },
+        { "name": "page_size", "type": "integer", "required": false }
+      ]
+    },
+    {
+      "id": "task.get",
+      "domain": "task",
+      "moduleId": "task",
+      "serviceTarget": "legacy-task",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/task/tasks/:id",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "获取单个任务详情（包含完整 description 与 outcome 富文本及 lock_version）",
+      "sourceRef": "internal/perohub/server/http/router/v1/task/task.go:18",
+      "pathParams": [
+        { "name": "id", "type": "string", "required": true, "description": "任务 ID（正整数字符串）" }
+      ]
+    },
+    {
+      "id": "task.graph",
+      "domain": "task",
+      "moduleId": "task",
+      "serviceTarget": "legacy-task",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/task/graph",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "查询项目节点图、前置/后继依赖边与布局",
+      "sourceRef": "internal/perohub/server/http/router/v1/task/task.go:20",
+      "queryParams": [
+        { "name": "scope_id", "type": "string", "required": true },
+        { "name": "root_task_id", "type": "string", "required": false }
+      ]
+    },
+    {
+      "id": "task.versions.list",
+      "domain": "task",
+      "moduleId": "task",
+      "serviceTarget": "legacy-task",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/task/versions",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "列出项目下的版本字典（用于将版本名称解析为 version_id）",
+      "sourceRef": "internal/perohub/server/http/router/v1/task/task.go:35",
+      "queryParams": [
+        { "name": "scope_id", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "task.daily.save",
+      "domain": "task",
+      "moduleId": "task",
+      "serviceTarget": "legacy-task",
+      "protocol": "legacy-code",
+      "method": "POST",
+      "pathTemplate": "/v1/task/daily",
+      "kind": "write",
+      "riskTier": "irreversible-write",
+      "idempotencyMode": "none",
+      "blockedInV1": true,
+      "blockReason": "MVP v1 阶段 Task 域仅开放只读；日报提交不可修改，二期满足隔离条件后通过预览确认门禁开放。",
+      "summary": "提交某天个人日报（首次保存后不可修改，重复返回 TASK_DAILY_EXISTS）",
+      "sourceRef": "internal/perohub/server/http/router/v1/task/task.go:50"
+    },
+    {
+      "id": "partner.social_stats.sync",
+      "domain": "partner",
+      "moduleId": "partner",
+      "serviceTarget": "legacy-partner",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/partner/partners/:id/social-stats/sync",
+      "kind": "write",
+      "riskTier": "high-risk-write",
+      "idempotencyMode": "none",
+      "blockedInV1": true,
+      "blockReason": "虽为 HTTP GET 但实际会回填并修改数据库，MVP v1 暂未开放 Partner 写域。",
+      "summary": "拉取并回填拍档社媒资料与头像（显式写操作，禁止误判为只读）",
+      "sourceRef": "internal/perohub/server/http/router/v1/partner/partner.go:41",
+      "pathParams": [
+        { "name": "id", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "admin.project.environments",
+      "domain": "admin",
+      "moduleId": "admin",
+      "serviceTarget": "admin",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/admin/projects/:projectId/project/environments",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "players.read",
+      "summary": "列出当前项目在运营后台已绑定的 POS 环境、posId 与 production 标识",
+      "sourceRef": "modules/admin/server/src/domains/bindings/routes.ts:26",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "admin.platform.environments",
+      "domain": "admin",
+      "moduleId": "admin",
+      "serviceTarget": "admin",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/admin/platform/environments",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "platform.bindings.read",
+      "summary": "列出平台级配置的 POS 环境列表",
+      "sourceRef": "modules/admin/server/src/domains/environments/routes.ts:85"
+    },
+    {
+      "id": "admin.platform.bindings",
+      "domain": "admin",
+      "moduleId": "admin",
+      "serviceTarget": "admin",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/admin/platform/bindings",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "platform.bindings.read",
+      "summary": "列出平台级项目与 POS 应用绑定关系",
+      "sourceRef": "modules/admin/server/src/domains/bindings/routes.ts:52"
+    },
+    {
+      "id": "admin.players.search",
+      "domain": "admin",
+      "moduleId": "admin",
+      "serviceTarget": "admin",
+      "protocol": "perohub-rest",
+      "method": "POST",
+      "pathTemplate": "/api/v1/modules/admin/projects/:projectId/project/environments/:environmentId/players/search",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "players.read",
+      "summary": "在指定项目与环境中检索玩家（只读 POST）",
+      "sourceRef": "modules/admin/server/src/domains/players/operations.ts:35",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true },
+        { "name": "environmentId", "type": "string", "required": true }
+      ],
+      "bodyParams": [
+        { "name": "start", "type": "integer", "required": true },
+        { "name": "count", "type": "integer", "required": false },
+        { "name": "field", "type": "string", "required": false, "enum": ["id", "displayName", "email", "providerId"] },
+        { "name": "value", "type": "string", "required": false }
+      ]
+    },
+    {
+      "id": "admin.players.get",
+      "domain": "admin",
+      "moduleId": "admin",
+      "serviceTarget": "admin",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/admin/projects/:projectId/project/environments/:environmentId/players/:userId",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "players.read",
+      "summary": "获取指定玩家的详细资料",
+      "sourceRef": "modules/admin/server/src/domains/players/operations.ts:156",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true },
+        { "name": "environmentId", "type": "string", "required": true },
+        { "name": "userId", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "admin.players.inventory",
+      "domain": "admin",
+      "moduleId": "admin",
+      "serviceTarget": "admin",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/admin/projects/:projectId/project/environments/:environmentId/players/:userId/inventory",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "players.read",
+      "summary": "查询玩家当前背包物品列表",
+      "sourceRef": "modules/admin/server/src/domains/players/detail.ts:87",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true },
+        { "name": "environmentId", "type": "string", "required": true },
+        { "name": "userId", "type": "string", "required": true }
+      ],
+      "queryParams": [
+        { "name": "start", "type": "integer", "required": false },
+        { "name": "count", "type": "integer", "required": false }
+      ]
+    },
+    {
+      "id": "admin.economy.deposit",
+      "domain": "admin",
+      "moduleId": "admin",
+      "serviceTarget": "admin",
+      "protocol": "perohub-rest",
+      "method": "POST",
+      "pathTemplate": "/api/v1/modules/admin/projects/:projectId/project/environments/:environmentId/players/:userId/inventory/deposit",
+      "kind": "write",
+      "riskTier": "test-only-write",
+      "idempotencyMode": "uuid-command-id",
+      "testOnly": true,
+      "requiresReason": true,
+      "permission": "economy.grant",
+      "summary": "向测试服玩家背包发放指定道具（testOnly，仅非生产环境，须预览确认并携带 UUID Idempotency-Key）",
+      "notes": "单次最多 50 种道具且 slug 不可重复；超时或 pos_command_in_progress 返回 unknown 并保留原 commandId。",
+      "sourceRef": "modules/admin/server/src/domains/economy/inventory.ts:40",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true },
+        { "name": "environmentId", "type": "string", "required": true },
+        { "name": "userId", "type": "string", "required": true }
+      ],
+      "bodyParams": [
+        { "name": "items", "type": "array", "required": true, "description": "道具数组：[{slug, quantity}]（最多 50 项）" },
+        { "name": "reason", "type": "string", "required": true, "description": "操作审计原因" }
+      ]
+    },
+    {
+      "id": "admin.players.ban",
+      "domain": "admin",
+      "moduleId": "admin",
+      "serviceTarget": "admin",
+      "protocol": "perohub-rest",
+      "method": "POST",
+      "pathTemplate": "/api/v1/modules/admin/projects/:projectId/project/environments/:environmentId/players/:userId/ban",
+      "kind": "write",
+      "riskTier": "prod-blocked-v1",
+      "idempotencyMode": "uuid-command-id",
+      "blockedInV1": true,
+      "requiresReason": true,
+      "blockReason": "MVP v1 硬关闭所有生产后台写操作及非测试服发道具之外的后台写入；二期待服务端补齐绑定版本 CAS 后按白名单开放。",
+      "permission": "players.ban",
+      "summary": "封禁玩家账号（首版已封锁）",
+      "sourceRef": "modules/admin/server/src/domains/players/operations.ts:90",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true },
+        { "name": "environmentId", "type": "string", "required": true },
+        { "name": "userId", "type": "string", "required": true }
+      ],
+      "bodyParams": [
+        { "name": "reason", "type": "string", "required": true },
+        { "name": "unbanAt", "type": "integer", "required": true }
+      ]
+    },
+    {
+      "id": "admin.operation_log.list",
+      "domain": "admin",
+      "moduleId": "admin",
+      "serviceTarget": "admin",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/admin/platform/operation-log",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "platform.audit.read",
+      "summary": "查询运营后台操作审计日志（用于核实 unknown 状态写操作的最终 outcome）",
+      "sourceRef": "modules/admin/server/src/domains/audit/routes.ts:19",
+      "queryParams": [
+        { "name": "from", "type": "string", "required": false },
+        { "name": "to", "type": "string", "required": false },
+        { "name": "actor", "type": "string", "required": false },
+        { "name": "operation", "type": "string", "required": false },
+        { "name": "outcome", "type": "string", "required": false, "enum": ["pending", "succeeded", "refused", "failed", "unknown"] },
+        { "name": "cursor", "type": "string", "required": false },
+        { "name": "count", "type": "integer", "required": false }
+      ]
+    },
+    {
+      "id": "host.lark.meta",
+      "domain": "host",
+      "serviceTarget": "host",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/lark/document/meta",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "查询飞书文档链接的标题与对象类型（docx / wiki / bitable / webpage）",
+      "sourceRef": "host/server/feishu/feishu-resources.ts",
+      "queryParams": [
+        { "name": "url", "type": "string", "required": true, "description": "飞书文档或网页 URL" }
+      ]
+    },
+    {
+      "id": "create.directory.create",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "POST",
+      "pathTemplate": "/v1/create/directory/create",
+      "kind": "write",
+      "riskTier": "high-risk-write",
+      "idempotencyMode": "none",
+      "summary": "在 CreateHub 指定父目录下新建子目录（须经 exit 10 预览确认，不发送 Idempotency-Key）",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go:74",
+      "bodyParams": [
+        { "name": "name", "type": "string", "required": true },
+        { "name": "parent", "type": "integer", "required": true }
+      ]
+    },
+    {
+      "id": "create.directory.modify",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "PUT",
+      "pathTemplate": "/v1/create/directory/modify",
+      "kind": "write",
+      "riskTier": "high-risk-write",
+      "idempotencyMode": "none",
+      "summary": "重命名或修改 CreateHub 目录信息（须经 exit 10 预览确认）",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go:75",
+      "bodyParams": [
+        { "name": "id", "type": "integer", "required": true },
+        { "name": "name", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "create.directory.move",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "POST",
+      "pathTemplate": "/v1/create/directory/move",
+      "kind": "write",
+      "riskTier": "high-risk-write",
+      "idempotencyMode": "none",
+      "summary": "移动 CreateHub 目录到指定目标父目录（须经 exit 10 预览确认）",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go:77",
+      "bodyParams": [
+        { "name": "dir_id", "type": "integer", "required": true },
+        { "name": "target_dir_id", "type": "integer", "required": true }
+      ]
+    },
+    {
+      "id": "create.directory.copy",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "POST",
+      "pathTemplate": "/v1/create/directory/copy",
+      "kind": "write",
+      "riskTier": "high-risk-write",
+      "idempotencyMode": "none",
+      "summary": "复制 CreateHub 目录结构或含资源到目标父目录（须经 exit 10 预览确认）",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go:78",
+      "bodyParams": [
+        { "name": "dir_ids", "type": "array", "required": true },
+        { "name": "target_dir_id", "type": "integer", "required": true },
+        { "name": "mode", "type": "string", "required": true, "enum": ["structure", "structure_resource"] }
+      ]
+    },
+    {
+      "id": "create.recycle_bin.trash",
+      "domain": "assets",
+      "moduleId": "createhub",
+      "serviceTarget": "legacy-createhub",
+      "protocol": "legacy-code",
+      "method": "POST",
+      "pathTemplate": "/v1/create/recycle_bin/set_file",
+      "kind": "write",
+      "riskTier": "high-risk-write",
+      "idempotencyMode": "none",
+      "summary": "将 CreateHub 作品（object_type=1）或目录（object_type=2）移入回收站（须经 exit 10 预览确认）",
+      "sourceRef": "internal/perohub/server/http/router/v1/create/create.go",
+      "bodyParams": [
+        { "name": "object_id", "type": "string", "required": true },
+        { "name": "object_type", "type": "integer", "required": true }
+      ]
+    },
+    {
+      "id": "data.panels.list",
+      "domain": "data",
+      "moduleId": "data",
+      "serviceTarget": "data",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/data/projects/:projectId/panels",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "data.read",
+      "summary": "列出数据中心当前成员在项目下的个人面板列表",
+      "sourceRef": "modules/data/server/src/panels/routes.ts:152",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "data.project_panels.list",
+      "domain": "data",
+      "moduleId": "data",
+      "serviceTarget": "data",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/data/projects/:projectId/project-panels",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "data.read",
+      "summary": "列出数据中心项目共享面板列表",
+      "sourceRef": "modules/data/server/src/panels/routes.ts:283",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "data.datasets.list",
+      "domain": "data",
+      "moduleId": "data",
+      "serviceTarget": "data",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/data/projects/:projectId/datasets",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "data.read",
+      "summary": "列出数据中心项目下的数据集列表",
+      "sourceRef": "modules/data/server/src/sources/routes.ts:175",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "data.alerts.summary",
+      "domain": "data",
+      "moduleId": "data",
+      "serviceTarget": "data",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/data/projects/:projectId/alerts/summary",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "data.read",
+      "summary": "查询数据中心项目健康告警概览",
+      "sourceRef": "modules/data/server/src/health/routes.ts:38",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "data.alerts.issues",
+      "domain": "data",
+      "moduleId": "data",
+      "serviceTarget": "data",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/data/projects/:projectId/alerts/issues",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "data.read",
+      "summary": "查询数据中心项目告警问题列表",
+      "sourceRef": "modules/data/server/src/health/routes.ts:43",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true }
+      ],
+      "queryParams": [
+        { "name": "state", "type": "string", "required": false },
+        { "name": "severity", "type": "string", "required": false },
+        { "name": "limit", "type": "integer", "required": false }
+      ]
+    },
+    {
+      "id": "data.jobs.overview",
+      "domain": "data",
+      "moduleId": "data",
+      "serviceTarget": "data",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/data/projects/:projectId/jobs/overview",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "data.read",
+      "summary": "查询数据中心项目计算任务概览与当前活跃任务",
+      "sourceRef": "modules/data/server/src/jobs/routes.ts:21",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "data.ask",
+      "domain": "data",
+      "moduleId": "data",
+      "serviceTarget": "data",
+      "protocol": "perohub-rest",
+      "method": "POST",
+      "pathTemplate": "/api/v1/modules/data/projects/:projectId/ask",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "uuid-command-id",
+      "permission": "data.read",
+      "summary": "向数据中心发起自然语言指标问答（只读语义 POST，支持 UUID 幂等键）",
+      "sourceRef": "modules/data/server/src/ask/routes.ts:9",
+      "pathParams": [
+        { "name": "projectId", "type": "string", "required": true }
+      ],
+      "bodyParams": [
+        { "name": "question", "type": "string", "required": true, "description": "自然语言数据问题（最多 300 字符）" }
+      ]
+    },
+    {
+      "id": "partner.list",
+      "domain": "partner",
+      "moduleId": "partner",
+      "serviceTarget": "legacy-partner",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/partner/partners",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "查询拍档名片列表（搜索、筛选、排序、分页）",
+      "sourceRef": "internal/perohub/server/http/router/v1/partner/partner.go:17",
+      "queryParams": [
+        { "name": "q", "type": "string", "required": false },
+        { "name": "type", "type": "string", "required": false, "enum": ["personal", "organization"] },
+        { "name": "category", "type": "string", "required": false },
+        { "name": "list_id", "type": "string", "required": false },
+        { "name": "starred", "type": "boolean", "required": false },
+        { "name": "page", "type": "integer", "required": false },
+        { "name": "page_size", "type": "integer", "required": false }
+      ]
+    },
+    {
+      "id": "partner.get",
+      "domain": "partner",
+      "moduleId": "partner",
+      "serviceTarget": "legacy-partner",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/partner/partners/:id",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "获取单个拍档名片详情",
+      "sourceRef": "internal/perohub/server/http/router/v1/partner/partner.go:26",
+      "pathParams": [
+        { "name": "id", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "partner.lists.list",
+      "domain": "partner",
+      "moduleId": "partner",
+      "serviceTarget": "legacy-partner",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/partner/lists",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "列出当前用户可见的拍档清单",
+      "sourceRef": "internal/perohub/server/http/router/v1/partner/partner.go:18"
+    },
+    {
+      "id": "partner.comments.list",
+      "domain": "partner",
+      "moduleId": "partner",
+      "serviceTarget": "legacy-partner",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/partner/partners/:id/comments",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "分页查询指定拍档名片的评论列表",
+      "sourceRef": "internal/perohub/server/http/router/v1/partner/partner.go:35",
+      "pathParams": [
+        { "name": "id", "type": "string", "required": true }
+      ],
+      "queryParams": [
+        { "name": "page", "type": "integer", "required": false },
+        { "name": "page_size", "type": "integer", "required": false }
+      ]
+    },
+    {
+      "id": "music.list",
+      "domain": "music",
+      "serviceTarget": "legacy-music",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/music/list",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "分页查询 MusicHub 曲目列表（支持目录、待办、收藏与字段搜索）",
+      "sourceRef": "internal/perohub/server/http/router/v1/music/music.go:27",
+      "queryParams": [
+        { "name": "page", "type": "integer", "required": false },
+        { "name": "size", "type": "integer", "required": false },
+        { "name": "dir_id", "type": "integer", "required": false },
+        { "name": "all", "type": "boolean", "required": false },
+        { "name": "favorites", "type": "boolean", "required": false },
+        { "name": "todo", "type": "integer", "required": false },
+        { "name": "field_name", "type": "string", "required": false },
+        { "name": "field_value", "type": "string", "required": false }
+      ]
+    },
+    {
+      "id": "music.info",
+      "domain": "music",
+      "serviceTarget": "legacy-music",
+      "protocol": "legacy-code",
+      "method": "GET",
+      "pathTemplate": "/v1/music/info",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "summary": "获取单首 MusicHub 曲目详情（音源、封面、歌词与元数据）",
+      "sourceRef": "internal/perohub/server/http/router/v1/music/music.go:29",
+      "queryParams": [
+        { "name": "id", "type": "string", "required": true }
+      ]
+    },
+    {
+      "id": "hr.directory.list",
+      "domain": "hr",
+      "moduleId": "hr",
+      "serviceTarget": "hr",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/hr/directory",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "hr.read",
+      "summary": "查询人事模块员工花名册（平台级只读）",
+      "sourceRef": "modules/hr/server/src/routes.ts:51"
+    },
+    {
+      "id": "finance.budgets.list",
+      "domain": "finance",
+      "moduleId": "finance",
+      "serviceTarget": "finance",
+      "protocol": "perohub-rest",
+      "method": "GET",
+      "pathTemplate": "/api/v1/modules/finance/budgets",
+      "kind": "read",
+      "riskTier": "read",
+      "idempotencyMode": "none",
+      "permission": "finance.read",
+      "summary": "查询财务模块预算列表（平台级只读）",
+      "sourceRef": "modules/finance/server/src/routes.ts:70"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+/bin/
+/dist/
+perohub-cli
+perohub-cli.exe
+*.test
+*.out
+coverage.txt
+.DS_Store
+.env.local
