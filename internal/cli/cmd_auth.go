@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,14 +39,17 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 	var (
 		remote            bool
 		noWait            bool
+		waitOnly          bool
+		manualOnly        bool
 		completeStdin     bool
 		remoteCallbackURL string
 		noBrowser         bool
 		includeQR         bool
+		timeoutSec        int
 	)
 	cmd := &cobra.Command{
 		Use:   "login",
-		Short: "通过独立静态回执页登录 Perohub 并建立独立 CLI 会话（严禁复用浏览器 Token）",
+		Short: "登录 Perohub 并建立独立 CLI 会话（默认自动加密回传免复制，支持 --no-wait/--wait 与 --complete-stdin 兜底）",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := loadRuntime(deps, flags)
 			if err != nil {
@@ -55,8 +59,11 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if timeoutSec <= 0 {
+				timeoutSec = 300
+			}
 
-			// 两步授权第 2 步：从 stdin 读取一次性回执并向 pero-user 换取独立 sid 会话
+			// 手动兜底第 2 步：从 stdin 读取一次性 phcode_ 回执并换取独立 sid 会话
 			if completeStdin {
 				raw, rErr := io.ReadAll(io.LimitReader(deps.Stdin, 64*1024))
 				if rErr != nil {
@@ -77,17 +84,36 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 				}, nil, nil)
 			}
 
-			// 两步授权第 1 步（面向远程 OpenChamber / AI Agent，--remote 作为 --no-wait 兼容别名）
+			// 自动轮询第 2 步：等待由 --no-wait 发起的端到端加密中转槽完成
+			if waitOnly {
+				waitCtx, cancel := context.WithTimeout(cmd.Context(), time.Duration(timeoutSec)*time.Second)
+				defer cancel()
+				cred, wErr := rt.authMgr.WaitRelayLogin(waitCtx, profile, true)
+				if wErr != nil {
+					return wErr
+				}
+				return rt.writeOK(nil, map[string]any{
+					"loggedIn":    true,
+					"mode":        "relay_auto",
+					"account":     cred.Account,
+					"userId":      cred.UserID,
+					"displayName": cred.DisplayName,
+					"sid":         cred.SID,
+					"expiresAt":   time.Unix(cred.ExpiresAt, 0).UTC().Format(time.RFC3339),
+				}, nil, nil)
+			}
+
+			// 两步授权第 1 步（面向 AI Agent / Codex / OpenChamber，--remote 作为 --no-wait 兼容别名）
 			if remote || noWait {
-				startRes, sErr := rt.authMgr.StartRemoteLogin(profile, remoteCallbackURL, rt.account, includeQR)
+				startRes, sErr := rt.authMgr.StartRemoteLoginWithOptions(cmd.Context(), profile, remoteCallbackURL, rt.account, includeQR, !manualOnly)
 				if sErr != nil {
 					return sErr
 				}
 				return rt.writeOK(nil, startRes, nil, nil)
 			}
 
-			// 终端交互模式：统一走独立静态回执页（<hostOrigin>/cli-auth/callback），无需本地端口监听
-			startRes, sErr := rt.authMgr.StartRemoteLogin(profile, remoteCallbackURL, rt.account, includeQR)
+			// 默认一键登录模式：优先自动端到端加密中转（点完授权自动完成，零复制粘贴）；若服务端暂不支持自动降级手动回执
+			startRes, sErr := rt.authMgr.StartRemoteLoginWithOptions(cmd.Context(), profile, remoteCallbackURL, rt.account, includeQR, !manualOnly)
 			if sErr != nil {
 				return sErr
 			}
@@ -102,6 +128,26 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 				}
 				_ = openFn(startRes.AuthURL)
 			}
+
+			if startRes.RelayEnabled {
+				fmt.Fprintln(deps.Stderr, "等待飞书授权完成（在浏览器点击同意后将自动完成登录，无需复制回执）...")
+				waitCtx, cancel := context.WithTimeout(cmd.Context(), time.Duration(timeoutSec)*time.Second)
+				defer cancel()
+				cred, wErr := rt.authMgr.WaitRelayLogin(waitCtx, profile, true)
+				if wErr != nil {
+					return wErr
+				}
+				return rt.writeOK(nil, map[string]any{
+					"loggedIn":    true,
+					"mode":        "relay_auto",
+					"account":     cred.Account,
+					"userId":      cred.UserID,
+					"displayName": cred.DisplayName,
+					"sid":         cred.SID,
+					"expiresAt":   time.Unix(cred.ExpiresAt, 0).UTC().Format(time.RFC3339),
+				}, nil, nil)
+			}
+
 			fmt.Fprint(deps.Stderr, "完成飞书授权后，请复制回执页中的一次性回执（phcode_...）粘贴到此处并按回车：")
 			receiptLine, rErr := readReceiptLine(deps.Stdin)
 			if rErr != nil {
@@ -122,12 +168,15 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 			}, nil, nil)
 		},
 	}
-	cmd.Flags().BoolVar(&remote, "remote", false, "兼容参数：等同 --no-wait，输出授权链接后立即退出供两步授权")
-	cmd.Flags().BoolVar(&noWait, "no-wait", false, "输出授权链接与二维码后立即退出，供下一轮 --complete-stdin 完成换票")
+	cmd.Flags().BoolVar(&remote, "remote", false, "兼容参数：等同 --no-wait，输出授权链接后立即退出")
+	cmd.Flags().BoolVar(&noWait, "no-wait", false, "输出授权链接与二维码后立即退出，供 --wait（自动）或 --complete-stdin（手动）完成换票")
+	cmd.Flags().BoolVar(&waitOnly, "wait", false, "轮询等待 --no-wait 发起的自动加密中转登录完成（无需复制回执）")
+	cmd.Flags().BoolVar(&manualOnly, "manual", false, "跳过自动加密中转，强制使用手动复制 phcode_ 回执流程")
 	cmd.Flags().BoolVar(&completeStdin, "complete-stdin", false, "从 stdin 读取独立静态回执页的一次性回执并换取独立会话")
 	cmd.Flags().StringVar(&remoteCallbackURL, "remote-callback-url", "", "可选：覆盖飞书白名单已登记的独立静态回执页 URL（默认 <hostOrigin>/cli-auth/callback，禁止 /auth/callback）")
 	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "不自动拉起系统浏览器")
 	cmd.Flags().BoolVar(&includeQR, "qr", true, "在输出中附带终端二维码")
+	cmd.Flags().IntVar(&timeoutSec, "timeout", 300, "自动等待授权完成的超时秒数")
 	return cmd
 }
 
@@ -273,10 +322,12 @@ func newAuthHandoffExportCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 		remoteCallbackURL string
 		noBrowser         bool
 		includeQR         bool
+		manualOnly        bool
+		timeoutSec        int
 	)
 	cmd := &cobra.Command{
 		Use:   "handoff-export",
-		Short: "通过静态回执页签发一个全新独立会话并输出 JSON（不落本机盘），供远端 auth import --stdin 导入",
+		Short: "签发一个全新独立会话并输出 JSON（不落本机盘），供远端 auth import --stdin 导入",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := loadRuntime(deps, flags)
 			if err != nil {
@@ -286,8 +337,11 @@ func newAuthHandoffExportCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if timeoutSec <= 0 {
+				timeoutSec = 300
+			}
 
-			startRes, err := rt.authMgr.StartRemoteLogin(profile, remoteCallbackURL, rt.account, includeQR)
+			startRes, err := rt.authMgr.StartRemoteLoginWithOptions(cmd.Context(), profile, remoteCallbackURL, rt.account, includeQR, !manualOnly)
 			if err != nil {
 				return err
 			}
@@ -302,14 +356,22 @@ func newAuthHandoffExportCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 				}
 				_ = openFn(startRes.AuthURL)
 			}
-			fmt.Fprint(deps.Stderr, "完成授权后，请复制回执页中的一次性回执（phcode_...）粘贴到此处并按回车：")
-			receiptLine, err := readReceiptLine(deps.Stdin)
-			if err != nil {
-				return err
-			}
 
-			// saveToStore=false：绝不落本机盘，保证远端独占该独立 sid
-			cred, err := rt.authMgr.CompleteRemoteLoginWithOptions(cmd.Context(), profile, receiptLine, false)
+			var cred *auth.StoredCredential
+			if startRes.RelayEnabled {
+				fmt.Fprintln(deps.Stderr, "等待飞书授权完成（同意后将自动签发 handoff JSON，无需复制回执）...")
+				waitCtx, cancel := context.WithTimeout(cmd.Context(), time.Duration(timeoutSec)*time.Second)
+				defer cancel()
+				// saveToStore=false：绝不落本机盘，保证远端独占该独立 sid
+				cred, err = rt.authMgr.WaitRelayLogin(waitCtx, profile, false)
+			} else {
+				fmt.Fprint(deps.Stderr, "完成授权后，请复制回执页中的一次性回执（phcode_...）粘贴到此处并按回车：")
+				receiptLine, rErr := readReceiptLine(deps.Stdin)
+				if rErr != nil {
+					return rErr
+				}
+				cred, err = rt.authMgr.CompleteRemoteLoginWithOptions(cmd.Context(), profile, receiptLine, false)
+			}
 			if err != nil {
 				return err
 			}
@@ -335,6 +397,8 @@ func newAuthHandoffExportCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 	cmd.Flags().StringVar(&remoteCallbackURL, "remote-callback-url", "", "可选：覆盖飞书白名单已登记的独立静态回执页 URL（默认 <hostOrigin>/cli-auth/callback）")
 	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "不自动拉起系统浏览器")
 	cmd.Flags().BoolVar(&includeQR, "qr", true, "在输出中附带终端二维码")
+	cmd.Flags().BoolVar(&manualOnly, "manual", false, "跳过自动加密中转，强制使用手动复制回执流程")
+	cmd.Flags().IntVar(&timeoutSec, "timeout", 300, "自动等待授权完成的超时秒数")
 	return cmd
 }
 

@@ -18,15 +18,15 @@
 </head>
 <body>
   <div class="card">
-    <h2>Perohub CLI 一次性登录回执</h2>
-    <p id="status">正在读取飞书一次性授权回执...</p>
+    <h2>Perohub CLI 登录授权</h2>
+    <p id="status">正在处理飞书一次性授权...</p>
     <code id="receipt" hidden></code>
     <button id="copyBtn" hidden type="button">一键复制一次性回执</button>
     <p class="warn">
-      安全提醒：仅当你本人刚在终端或 OpenChamber 发起 <code>perohub-cli auth login</code> 时才复制此回执，请勿转发给他人。
+      安全提醒：仅当你本人刚在终端或 AI Agent 发起 <code>perohub-cli auth login</code> 时才允许本次授权，请勿将回执转发给他人。
     </p>
     <p class="hint">
-      本页面为纯静态回执页（符合 Perohub CSP <code>script-src 'self'</code>），不调用 pero-user，不接触也不读写浏览器 localStorage 令牌，与网页会话完全隔离。
+      本页面不调用身份服务，不接触也不读写浏览器存储令牌，与 Perohub 网页会话完全隔离。
     </p>
   </div>
 </body>

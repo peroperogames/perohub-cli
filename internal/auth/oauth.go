@@ -23,20 +23,25 @@ const (
 	ReceiptPrefix   = "phcode_"
 )
 
-// PendingRemoteState 保存在本地凭据命名空间中，用于远程 OpenChamber 两步授权校验 state。
+// PendingRemoteState 保存在本地凭据命名空间中，用于静态回执页或自动加密中转登录校验 state。
 type PendingRemoteState struct {
 	State             string         `json:"state"`
 	AccountAlias      string         `json:"accountAlias,omitempty"`
 	Source            IdentitySource `json:"source"`
 	RemoteCallbackURL string         `json:"remoteCallbackUrl"`
+	RelayID           string         `json:"relayId,omitempty"`
+	RelayOrigin       string         `json:"relayOrigin,omitempty"`
+	RelayPollSecret   string         `json:"relayPollSecret,omitempty"`
+	RelayPrivKey      string         `json:"relayPrivKey,omitempty"`
 	CreatedAt         int64          `json:"createdAt"`
 	ExpiresAt         int64          `json:"expiresAt"`
 }
 
-// RemoteStartResult 返回给用户/Agent 的远程授权启动指引。
+// RemoteStartResult 返回给用户/Agent 的授权启动指引。
 type RemoteStartResult struct {
 	AuthURL           string `json:"authUrl"`
 	RemoteCallbackURL string `json:"remoteCallbackUrl"`
+	RelayEnabled      bool   `json:"relayEnabled"`
 	StateHint         string `json:"stateHint"`
 	ExpiresAt         string `json:"expiresAt"`
 	QRText            string `json:"qrText,omitempty"`
@@ -200,8 +205,13 @@ func pendingRemoteKey(source IdentitySource) string {
 	return "pending_remote_" + source.SourceID()
 }
 
-// StartRemoteLogin 启动静态回执页 OAuth 授权：保存一次性 state 并生成飞书授权链接与二维码。
+// StartRemoteLogin 启动静态回执页 OAuth 授权（默认自动尝试启用端到端加密中转槽，不可用时自动降级手动回执）。
 func (m *Manager) StartRemoteLogin(profile config.Profile, remoteCallbackURL, accountAlias string, includeQR bool) (*RemoteStartResult, error) {
+	return m.StartRemoteLoginWithOptions(context.Background(), profile, remoteCallbackURL, accountAlias, includeQR, true)
+}
+
+// StartRemoteLoginWithOptions 启动静态回执页 OAuth 授权；allowRelay=true 时优先在宿主创建 5 分钟端到端加密中转槽。
+func (m *Manager) StartRemoteLoginWithOptions(ctx context.Context, profile config.Profile, remoteCallbackURL, accountAlias string, includeQR, allowRelay bool) (*RemoteStartResult, error) {
 	if strings.TrimSpace(remoteCallbackURL) == "" {
 		remoteCallbackURL = strings.TrimSpace(profile.RemoteCallbackURL)
 	}
@@ -214,10 +224,46 @@ func (m *Manager) StartRemoteLogin(profile config.Profile, remoteCallbackURL, ac
 	if err != nil {
 		return nil, err
 	}
-	state, err := RandomState()
-	if err != nil {
-		return nil, err
+
+	var (
+		state           string
+		relayID         string
+		relayOrigin     string
+		relayPollSecret string
+		relayPrivKeyB64 string
+		relayTTL        = PendingStateTTL
+		relayEnabled    bool
+	)
+	if allowRelay {
+		if privRaw, pubRaw, kErr := GenerateRelayKeyPair(); kErr == nil {
+			nonce, nErr := RandomState()
+			pollSecret, pErr := RandomState()
+			if nErr == nil && pErr == nil {
+				origin := relayBaseOrigin(validatedCB, profile.HostWebOrigin)
+				createCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+				rid, expSec, rErr := m.CreateRelaySlot(createCtx, origin, pubRaw, nonce, pollSecret)
+				cancel()
+				if rErr == nil && rid != "" {
+					relayID = rid
+					relayOrigin = origin
+					relayPollSecret = pollSecret
+					relayPrivKeyB64 = base64.RawURLEncoding.EncodeToString(privRaw)
+					state = RelayStatePrefix + rid + "." + nonce
+					relayEnabled = true
+					if expSec > 0 && time.Duration(expSec)*time.Second < relayTTL {
+						relayTTL = time.Duration(expSec) * time.Second
+					}
+				}
+			}
+		}
 	}
+	if state == "" {
+		state, err = RandomState()
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	authURL, err := BuildFeishuAuthURL(profile, validatedCB, state)
 	if err != nil {
 		return nil, err
@@ -229,8 +275,12 @@ func (m *Manager) StartRemoteLogin(profile config.Profile, remoteCallbackURL, ac
 		AccountAlias:      strings.TrimSpace(accountAlias),
 		Source:            SourceFromProfile(profile),
 		RemoteCallbackURL: validatedCB,
+		RelayID:           relayID,
+		RelayOrigin:       relayOrigin,
+		RelayPollSecret:   relayPollSecret,
+		RelayPrivKey:      relayPrivKeyB64,
 		CreatedAt:         now.Unix(),
-		ExpiresAt:         now.Add(PendingStateTTL).Unix(),
+		ExpiresAt:         now.Add(relayTTL).Unix(),
 	}
 	data, err := json.MarshalIndent(pending, "", "  ")
 	if err != nil {
@@ -245,17 +295,110 @@ func (m *Manager) StartRemoteLogin(profile config.Profile, remoteCallbackURL, ac
 		qr, _ = RenderQRCodeText(authURL)
 	}
 	hint := state
-	if len(hint) > 8 {
-		hint = hint[:8] + "..."
+	if len(hint) > 12 {
+		hint = hint[:12] + "..."
+	}
+	instructions := "请在浏览器或手机飞书打开授权链接，将独立回执页展示的一次性回执通过 stdin 提交给 perohub-cli auth login --complete-stdin（严禁粘贴 JWT 令牌）"
+	if relayEnabled {
+		instructions = "请在浏览器或手机飞书打开授权链接并点击同意授权，随后运行 perohub-cli auth login --wait 即可全自动完成登录（无需复制回执）；若自动回传失败可改用 --complete-stdin 提交回执"
 	}
 	return &RemoteStartResult{
 		AuthURL:           authURL,
 		RemoteCallbackURL: validatedCB,
+		RelayEnabled:      relayEnabled,
 		StateHint:         hint,
 		ExpiresAt:         time.Unix(pending.ExpiresAt, 0).UTC().Format(time.RFC3339),
 		QRText:            qr,
-		Instructions:      "请在浏览器或手机飞书打开授权链接，将独立回执页展示的一次性回执通过 stdin 提交给 perohub-cli auth login --complete-stdin（严禁粘贴 JWT 令牌）",
+		Instructions:      instructions,
 	}, nil
+}
+
+// WaitRelayLogin 轮询已创建的端到端加密中转槽，自动解密回执并向 pero-user 换取独立 CLI 会话。
+func (m *Manager) WaitRelayLogin(ctx context.Context, profile config.Profile, saveToStore bool) (*StoredCredential, error) {
+	source := SourceFromProfile(profile)
+	key := pendingRemoteKey(source)
+	rawPending, err := m.Store.Backend.Read(key)
+	if err != nil {
+		return nil, output.NewError(output.ExitAuth, "authentication", "no_pending_remote_login",
+			"未找到待完成的登录状态（可能已过期或已被消费）",
+			"请先执行 perohub-cli auth login 或 perohub-cli auth login --no-wait 重新发起授权")
+	}
+	var pending PendingRemoteState
+	if err := json.Unmarshal(rawPending, &pending); err != nil {
+		_ = m.Store.Backend.Delete(key)
+		return nil, output.NewError(output.ExitAuth, "authentication", "invalid_pending_state",
+			"本地待完成登录状态损坏", "请重新运行 perohub-cli auth login")
+	}
+	if pending.Source != source {
+		return nil, output.NewError(output.ExitAuth, "authentication", "identity_source_mismatch",
+			"待完成登录状态的身份源与当前 Profile 不匹配", "")
+	}
+	if pending.RelayID == "" || pending.RelayPollSecret == "" || pending.RelayPrivKey == "" {
+		return nil, output.NewError(output.ExitValidation, "validation", "relay_not_enabled",
+			"本次登录未启用自动加密中转（当前环境可能不支持 /api/auth/cli-relay 或使用了 --manual）",
+			"请将页面显示的 phcode_ 回执通过 stdin 提交给 perohub-cli auth login --complete-stdin")
+	}
+	privRaw, err := base64.RawURLEncoding.DecodeString(pending.RelayPrivKey)
+	if err != nil {
+		_ = m.Store.Backend.Delete(key)
+		return nil, output.NewError(output.ExitAuth, "authentication", "invalid_pending_state",
+			"本地中转私钥损坏", "请重新运行 perohub-cli auth login")
+	}
+	origin := pending.RelayOrigin
+	if origin == "" {
+		origin = relayBaseOrigin(pending.RemoteCallbackURL, profile.HostWebOrigin)
+	}
+
+	interval := m.RelayPollInterval
+	if interval <= 0 {
+		interval = DefaultRelayPollInterval
+	}
+
+	for {
+		if m.now().Unix() > pending.ExpiresAt {
+			_ = m.Store.Backend.Delete(key)
+			return nil, output.NewError(output.ExitAuth, "authentication", "state_expired",
+				"登录授权已超过有效期，已作废", "请重新运行 perohub-cli auth login")
+		}
+		payload, stillPending, pErr := m.PollRelaySlot(ctx, origin, pending.RelayID, pending.RelayPollSecret)
+		if pErr != nil {
+			if ce := output.AsCLIError(pErr); ce != nil && ce.Detail.Subtype == "relay_expired" {
+				_ = m.Store.Backend.Delete(key)
+			}
+			return nil, pErr
+		}
+		if !stillPending && payload != nil {
+			_ = m.Store.Backend.Delete(key)
+			code, gotState, dErr := DecryptRelayPayload(privRaw, pending.RelayID, payload.EphPublicKey, payload.IV, payload.Ciphertext)
+			if dErr != nil {
+				return nil, dErr
+			}
+			if subtle.ConstantTimeCompare([]byte(gotState), []byte(pending.State)) != 1 {
+				return nil, output.NewError(output.ExitAuth, "authentication", "state_mismatch",
+					"自动回传回执的 state 与本次请求不匹配，已拒绝换码",
+					"请重新运行 perohub-cli auth login")
+			}
+			cred, exErr := m.ExchangeLarkCode(ctx, profile, code, gotState, pending.AccountAlias)
+			if exErr != nil {
+				return nil, exErr
+			}
+			if saveToStore {
+				if err := m.Store.Save(cred); err != nil {
+					return nil, err
+				}
+			}
+			return cred, nil
+		}
+
+		timer := time.NewTimer(interval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, output.NewError(output.ExitAuth, "authentication", "login_timeout",
+				"等待飞书授权超时或已取消", "若尚未过期可再次运行 perohub-cli auth login --wait，或重新执行 perohub-cli auth login")
+		case <-timer.C:
+		}
+	}
 }
 
 // CompleteRemoteLogin 消费静态回执页返回的一次性回执，校验 state 与 TTL 后向 pero-user 换取独立 CLI 会话并落盘。

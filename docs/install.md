@@ -1,6 +1,6 @@
 # Perohub CLI 安装指南
 
-以下步骤面向 AI Agent，第 2 步需要用户在浏览器中点击确认飞书授权并返回一次性回执。
+以下步骤面向 AI Agent，第 2 步只需用户在浏览器或手机飞书点一次「同意授权」，即可全自动完成登录（无需复制粘贴回执）。
 
 ## 第 1 步 安装 CLI 与 Skills
 
@@ -18,23 +18,24 @@ curl -fsSL https://raw.githubusercontent.com/peroperogames/perohub-cli/main/scri
 irm https://raw.githubusercontent.com/peroperogames/perohub-cli/main/scripts/install-remote.ps1 | iex
 ```
 
-## 第 2 步 登录（建立独立 CLI 会话）
+## 第 2 步 登录（全自动，零复制粘贴）
 
-Agent 运行以下命令，提取输出中的 `authUrl`（或 `qrText` 二维码）发给用户（如需登录测试环境请加 `--profile test`）：
+Agent 运行以下命令发起授权（默认连接生产环境；如需登录测试环境请加 `--profile test`）：
 
 ```shell
 perohub-cli auth login --no-wait
 ```
 
-用户在浏览器或手机飞书完成授权后，静态回执页（`/cli-auth/callback`）会生成一次性回执（以 `phcode_` 开头）。请用户点击「一键复制一次性回执」并粘贴发回给 Agent。
-
-> 安全红线：严禁让用户复制浏览器 localStorage 里的 JWT，否则会与网页端互相踢下线。
-
-收到用户的 `phcode_...` 回执后，Agent 通过标准输入完成换票（避免在命令历史或进程参数中留痕）：
-
-```shell
-printf '%s' '<用户发回的 phcode_... 回执>' | perohub-cli auth login --complete-stdin
-```
+1. 将输出中的 `authUrl`（或 `qrText` 二维码）发给用户，请用户在浏览器或手机飞书点击「同意授权」。
+2. 若输出中 `"relayEnabled": true`，Agent 直接运行（支持后台任务的工具可直接放后台等待）：
+   ```shell
+   perohub-cli auth login --wait
+   ```
+   用户在飞书点完同意后，回调页会自动端到端加密回传授权码并关闭，CLI 在 1~2 秒内自动完成换票登录，无需用户复制粘贴任何内容。
+3. 仅当 `"relayEnabled": false` 或自动回传降级时，让用户复制页面上的 `phcode_...` 一次性回执，由 Agent 通过 stdin 完成换票（严禁复制浏览器 localStorage 里的 JWT）：
+   ```shell
+   printf '%s' '<用户发回的 phcode_... 回执>' | perohub-cli auth login --complete-stdin
+   ```
 
 ## 第 3 步 验证
 

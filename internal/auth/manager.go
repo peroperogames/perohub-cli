@@ -18,19 +18,21 @@ const (
 	MaxTokenLifetime      = 30 * 24 * time.Hour
 	RenewLead             = 30 * time.Minute
 	MinRenewableLifetime  = 2 * time.Minute
-	DefaultConflictWait   = 4 * time.Second
-	DefaultConflictPoll   = 100 * time.Millisecond
+	DefaultConflictWait      = 4 * time.Second
+	DefaultConflictPoll      = 100 * time.Millisecond
+	DefaultRelayPollInterval = 1500 * time.Millisecond
 )
 
 // Manager 负责独立 CLI 会话的读取、跨进程加锁安全续期、登出与本人身份复核。
 // 注意：本包仅直连 pero-user 的既有端点（/v1/oauth/lark/web、/v1/oauth/renew、/v1/oauth/logout、/v1/user），
 // 绝不接触业务接口，也不要求 pero-user 或宿主 API 新增任何接口。
 type Manager struct {
-	Store        *CredentialStore
-	HTTPClient   *http.Client
-	Now          func() time.Time
-	ConflictWait time.Duration
-	ConflictPoll time.Duration
+	Store             *CredentialStore
+	HTTPClient        *http.Client
+	Now               func() time.Time
+	ConflictWait      time.Duration
+	ConflictPoll      time.Duration
+	RelayPollInterval time.Duration
 }
 
 // NewManager 创建认证管理器。
@@ -39,11 +41,12 @@ func NewManager(store *CredentialStore, client *http.Client) *Manager {
 		client = &http.Client{Timeout: 15 * time.Second}
 	}
 	return &Manager{
-		Store:        store,
-		HTTPClient:   client,
-		Now:          time.Now,
-		ConflictWait: DefaultConflictWait,
-		ConflictPoll: DefaultConflictPoll,
+		Store:             store,
+		HTTPClient:        client,
+		Now:               time.Now,
+		ConflictWait:      DefaultConflictWait,
+		ConflictPoll:      DefaultConflictPoll,
+		RelayPollInterval: DefaultRelayPollInterval,
 	}
 }
 
