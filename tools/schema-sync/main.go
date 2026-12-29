@@ -90,6 +90,12 @@ var (
 	createBlockedCallbacks = map[string]string{
 		"/convert_video/cos_callback": "对象存储 COS 视频转码内部回调接口，不面向用户或 Agent 调用",
 	}
+	createBlockedPermanentDeletes = map[string]string{
+		"/recycle_bin/delete_file": "资源永久删除能力已在 CLI 硬关闭（不可恢复清空回收站）；如需移除作品或目录请改用可恢复的 assets +trash",
+		"/directory/delete":        "目录永久删除能力已在 CLI 硬关闭（绕过回收站不可恢复）；请改用可恢复的 assets +trash --type dir",
+		"/layered/delete":          "分层视差素材永久删除能力已在 CLI 硬关闭（不可恢复）",
+		"/attachment/remove":       "作品附件永久删除能力已在 CLI 硬关闭（不可恢复）",
+	}
 	createIrreversibleWrites = map[string]bool{
 		"/recycle_bin/delete_file": true,
 		"/directory/delete":        true,
@@ -285,6 +291,9 @@ func buildCreateOperationID(relPath, method string, existing map[string]bool) st
 func classifyCreateRoute(method, relPath string) (catalog.Kind, catalog.RiskTier, bool, string) {
 	if reason, blocked := createBlockedCallbacks[relPath]; blocked {
 		return catalog.KindWrite, catalog.RiskProdBlockedV1, true, reason
+	}
+	if reason, blocked := createBlockedPermanentDeletes[relPath]; blocked {
+		return catalog.KindWrite, catalog.RiskIrreversibleWrite, true, reason
 	}
 	if method == "GET" || createReadOnlyPOSTs[relPath] {
 		return catalog.KindRead, catalog.RiskRead, false, ""

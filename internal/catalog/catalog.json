@@ -925,7 +925,9 @@
           "type": "integer"
         }
       ],
-      "contentType": "application/json"
+      "contentType": "application/json",
+      "blockedInV1": true,
+      "blockReason": "作品附件永久删除能力已在 CLI 硬关闭（不可恢复）"
     },
     {
       "id": "create.attachment.upload",
@@ -1478,7 +1480,9 @@
           "description": "目录id"
         }
       ],
-      "contentType": "application/json"
+      "contentType": "application/json",
+      "blockedInV1": true,
+      "blockReason": "目录永久删除能力已在 CLI 硬关闭（绕过回收站不可恢复）；请改用可恢复的 assets +trash --type dir"
     },
     {
       "id": "create.directory.get",
@@ -2688,7 +2692,9 @@
           "description": "ID"
         }
       ],
-      "contentType": "application/json"
+      "contentType": "application/json",
+      "blockedInV1": true,
+      "blockReason": "分层视差素材永久删除能力已在 CLI 硬关闭（不可恢复）"
     },
     {
       "id": "create.layered.get_layered_file_permission",
@@ -3725,7 +3731,9 @@
           "description": "是否来自创作者主页"
         }
       ],
-      "contentType": "application/json"
+      "contentType": "application/json",
+      "blockedInV1": true,
+      "blockReason": "资源永久删除能力已在 CLI 硬关闭（不可恢复清空回收站）；如需移除作品或目录请改用可恢复的 assets +trash"
     },
     {
       "id": "create.recycle_bin.get_file",
@@ -7660,7 +7668,7 @@
       "riskTier": "read",
       "idempotencyMode": "none",
       "summary": "查询任务树形列表（注意：mine=true 会忽略 scope_id 与 group_by；is_context=true 仅补全树层级）",
-      "notes": "指定项目查本人任务应传 scope_id + assignee_ids=\u003cselfUserId\u003e；仅跨项目查本人任务时传 mine=true。",
+      "notes": "指定项目查本人任务应传 scope_id + assignee_ids=<selfUserId>；仅跨项目查本人任务时传 mine=true。",
       "sourceRef": "internal/perohub/server/http/router/v1/task/task.go:16",
       "queryParams": [
         {
