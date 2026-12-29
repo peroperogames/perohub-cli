@@ -126,6 +126,10 @@ func (e *Executor) Invoke(ctx context.Context, req Request) (*Result, error) {
 		if msg == "" {
 			msg = fmt.Sprintf("操作 %s 在 MVP v1 中已硬关闭", spec.ID)
 		}
+		hint := "MVP v1 仅开放测试服发道具写入与资产/任务/后台只读能力"
+		if spec.Domain == "assets" && spec.RiskTier == catalog.RiskIrreversibleWrite {
+			hint = "资源永久删除已在 CLI 硬关闭；如需删除文件或目录请改用可恢复的回收站命令 perohub-cli assets +trash"
+		}
 		return nil, &output.CLIError{
 			ExitCode:      output.ExitPermission,
 			Profile:       profile.Name,
@@ -135,7 +139,7 @@ func (e *Executor) Invoke(ctx context.Context, req Request) (*Result, error) {
 				Subtype: "blocked_in_v1",
 				Outcome: "refused",
 				Message: msg,
-				Hint:    "MVP v1 仅开放测试服发道具写入与资产/任务/后台只读能力",
+				Hint:    hint,
 				Action:  spec.ID,
 				Risk:    string(spec.RiskTier),
 			},

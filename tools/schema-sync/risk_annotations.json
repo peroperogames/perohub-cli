@@ -254,7 +254,8 @@
       "sourceKind": "legacy-go",
       "domain": "create",
       "expectedMethod": "POST",
-      "expectedRoute": "/attachment/remove"
+      "expectedRoute": "/attachment/remove",
+      "blockedInV1": true
     },
     "create.attachment.upload": {
       "riskTier": "high-risk-write",
@@ -407,7 +408,8 @@
       "sourceKind": "legacy-go",
       "domain": "create",
       "expectedMethod": "POST",
-      "expectedRoute": "/directory/delete"
+      "expectedRoute": "/directory/delete",
+      "blockedInV1": true
     },
     "create.directory.get": {
       "riskTier": "read",
@@ -735,7 +737,8 @@
       "sourceKind": "legacy-go",
       "domain": "create",
       "expectedMethod": "POST",
-      "expectedRoute": "/layered/delete"
+      "expectedRoute": "/layered/delete",
+      "blockedInV1": true
     },
     "create.layered.get_layered_file_permission": {
       "riskTier": "read",
@@ -1015,7 +1018,8 @@
       "sourceKind": "legacy-go",
       "domain": "create",
       "expectedMethod": "POST",
-      "expectedRoute": "/recycle_bin/delete_file"
+      "expectedRoute": "/recycle_bin/delete_file",
+      "blockedInV1": true
     },
     "create.recycle_bin.get_file": {
       "riskTier": "read",

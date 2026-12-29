@@ -66,3 +66,4 @@ perohub-cli api create.search_artwork_by_image --file image=./ref.png
    - 拉取完成后可读取 `<out>/manifest.json` 获取每个文件的 `relativePath`、`versionTs`、`sha256`、`checksumSource`（`local_computed` 或 `remote_md5_verified`）。
    - 下载走独立无 Bearer 通道，日志与 manifest 中绝不记录签名 URL。
 5. **快捷方式处理**：遇到 CreateHub 快捷方式，`+pull` 会自动解析到真实作品 ID 并校验归属后下载。
+6. **严禁永久删除资源（硬关闭）**：CLI 已在执行内核硬关闭所有不可逆资源永久删除接口（`create.recycle_bin.delete_file`、`create.directory.delete`、`create.layered.delete`、`create.attachment.remove`，即使走 `api` 命令也会返回 `exit 4 / blocked_in_v1`）。如需移除文件或目录，只能使用可恢复的移入回收站命令 `perohub-cli assets +trash`（并须经 `exit 10` 用户确认）。

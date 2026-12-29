@@ -40,9 +40,23 @@ func TestCreateHubFull197RoutesCatalogCoverageAndRiskClassification(t *testing.T
 	if err != nil || imgSearch.Kind != catalog.KindRead || imgSearch.RiskTier != catalog.RiskRead || imgSearch.ContentType != "multipart/form-data" {
 		t.Fatalf("expected search_artwork_by_image as read multipart, got %+v err=%v", imgSearch, err)
 	}
-	permDelete, err := reg.Get("create.recycle_bin.delete_file")
-	if err != nil || permDelete.Kind != catalog.KindWrite || permDelete.RiskTier != catalog.RiskIrreversibleWrite {
-		t.Fatalf("expected recycle_bin.delete_file as irreversible-write, got %+v err=%v", permDelete, err)
+	for _, id := range []string{
+		"create.recycle_bin.delete_file",
+		"create.directory.delete",
+		"create.layered.delete",
+		"create.attachment.remove",
+	} {
+		permDelete, err := reg.Get(id)
+		if err != nil || permDelete.Kind != catalog.KindWrite || permDelete.RiskTier != catalog.RiskIrreversibleWrite || !permDelete.BlockedInV1 {
+			t.Fatalf("expected %s to be irreversible-write and hard-blocked (blockedInV1=true), got %+v err=%v", id, permDelete, err)
+		}
+	}
+	// 可恢复的移入回收站与恢复仍保持开放
+	for _, id := range []string{"create.recycle_bin.trash", "create.recycle_bin.restore_file"} {
+		op, err := reg.Get(id)
+		if err != nil || op.BlockedInV1 {
+			t.Fatalf("expected recoverable recycle-bin op %s to remain enabled, got %+v err=%v", id, op, err)
+		}
 	}
 }
 
@@ -179,10 +193,17 @@ func TestCreateHubMultipartSearchUploadFileHashDriftAndShortcuts(t *testing.T) {
 		t.Fatalf("unexpected uploaded content=%v md5=%v", sawUploadedBytes.Load(), sawUploadMD5.Load())
 	}
 
-	// 7. 通过 api 直接调任意新生成的 CreateHub 写操作（如不可逆 delete_file），也支持仅凭 --confirm 确认执行
-	code, _, stderr = env.runCLI("", "api", "create.recycle_bin.delete_file", "--data", `{"id":9001}`, "--dry-run")
-	if code != output.ExitConfirmation {
-		t.Fatalf("expected exit 10 for api create.recycle_bin.delete_file, got %d stderr=%s", code, stderr)
+	// 7. 所有不可逆资源永久删除接口（即使通过 api 或 --dry-run）都必须被硬拒绝（exit 4 / blocked_in_v1），零上游请求
+	for _, blockedID := range []string{
+		"create.recycle_bin.delete_file",
+		"create.directory.delete",
+		"create.layered.delete",
+		"create.attachment.remove",
+	} {
+		code, _, stderr = env.runCLI("", "api", blockedID, "--data", `{"id":9001}`, "--dry-run")
+		if code != output.ExitPermission || !strings.Contains(stderr, "blocked_in_v1") {
+			t.Fatalf("expected exit 4 blocked_in_v1 for permanent delete %s, got code=%d stderr=%s", blockedID, code, stderr)
+		}
 	}
 	// 确认 COS webhook 回调被硬拒绝
 	code, _, stderr = env.runCLI("", "api", "create.convert_video.cos_callback", "--data", `{}`)
