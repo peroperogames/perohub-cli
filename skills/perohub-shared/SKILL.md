@@ -8,7 +8,7 @@ description: Perohub CLI 必读底座规范：认证登录（独立静态回执�
 ## 1. 认证与独立会话红线
 
 - **绝对禁止复用浏览器 Token**：`pero-user` 会轮换 `jti`，宽限期（60s）外携带旧 `jti` 发送任意普通业务请求都会触发整条会话吊销（把浏览器与 CLI 一起踢下线）。
-- **本机终端一键全自动登录**：运行 `perohub-cli auth login`，浏览器打开飞书授权并点击同意后，`/cli-auth/callback` 通过 Web Crypto P-256 ECDH + AES-256-GCM 自动端到端加密回传一次性授权码并直接关闭或返回 Perohub 首页，终端 1~2 秒内自动完成登录（无需复制粘贴，也无需监听本地端口）。
+- **本机终端一键全自动登录**：运行 `perohub-cli auth login`，浏览器打开飞书授权并点击同意后，`/cli-auth/callback` 通过 Web Crypto P-256 ECDH + AES-256-GCM 自动端到端加密回传一次性授权码并 3 秒倒计时自动关闭页面，终端 1~2 秒内自动完成登录（无需复制粘贴，也无需监听本地端口）。
 - **Codex / OpenChamber / AI Agent 全自动登录**：
   1. 先确认 `perohub-cli --version` 为 `>= 0.1.4`（旧版无自动中转，会要求用户复制回执；若过旧先重跑一键安装脚本升级），然后运行 `perohub-cli auth login --no-wait`（兼容 `--remote --no-wait`），将 `authUrl`（或二维码）发给用户。
   2. 当返回 `"relayEnabled": true` 时，直接启动 `perohub-cli auth login --wait`（支持后台任务时放后台监听；同步对话中在用户点完授权后运行），即可自动完成登录，**无需用户复制回执**。

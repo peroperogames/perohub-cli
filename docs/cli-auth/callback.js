@@ -4,10 +4,12 @@
 // When state carries a relay token (r1.<relayId>.<nonce>), encrypts the
 // one-time authorization code end-to-end with the CLI's ephemeral P-256
 // public key, posts only ciphertext to same-origin /api/auth/cli-relay, and
-// closes or returns directly to Perohub home; falls back to displaying the
-// manual phcode_ receipt with a non-sensitive diagnostic code if unavailable.
+// counts down 3 seconds before attempting window.close(); falls back to
+// displaying the manual phcode_ receipt with a non-sensitive diagnostic code
+// if relay is unavailable.
 (function () {
-  const RETURN_REDIRECT_DELAY_MS = 900;
+  const AUTO_CLOSE_SECONDS = 3;
+  const CLOSE_FALLBACK_DELAY_MS = 300;
   const params = new URLSearchParams(window.location.search);
   const code = (params.get("code") || "").trim();
   const state = (params.get("state") || "").trim();
@@ -17,6 +19,7 @@
   window.history.replaceState(null, "", window.location.pathname);
 
   const statusEl = document.getElementById("status");
+  const substatusEl = document.getElementById("substatus");
   const receiptEl = document.getElementById("receipt");
   const copyBtn = document.getElementById("copyBtn");
   const returnLink = document.getElementById("returnLink");
@@ -72,6 +75,10 @@
     statusEl.textContent =
       (prefix ? prefix + " " : "")
       + "请复制下方一次性回执并提交给 perohub-cli auth login --complete-stdin：";
+    if (substatusEl) {
+      substatusEl.hidden = true;
+      substatusEl.textContent = "";
+    }
     receiptEl.textContent = receipt;
     receiptEl.hidden = false;
     copyBtn.hidden = false;
@@ -85,6 +92,40 @@
         copyBtn.textContent = "请手动全选上方回执复制";
       }
     };
+  }
+
+  function startAutoCloseCountdown() {
+    let remaining = AUTO_CLOSE_SECONDS;
+    if (substatusEl) {
+      substatusEl.hidden = false;
+      substatusEl.textContent = "页面将在 " + remaining + " 秒后自动关闭...";
+    }
+
+    const timerId = window.setInterval(function () {
+      remaining -= 1;
+      if (remaining > 0) {
+        if (substatusEl) {
+          substatusEl.textContent = "页面将在 " + remaining + " 秒后自动关闭...";
+        }
+        return;
+      }
+
+      window.clearInterval(timerId);
+      if (substatusEl) {
+        substatusEl.textContent = "正在自动关闭页面...";
+      }
+      try {
+        window.close();
+      } catch (_) {
+        // Browsers may block script-initiated close; fall through to fallback hint.
+      }
+      window.setTimeout(function () {
+        if (substatusEl) {
+          substatusEl.textContent = "登录已完成，当前浏览器拦截了自动关闭，直接关闭此标签页返回终端即可。";
+        }
+        if (returnLink) returnLink.hidden = false;
+      }, CLOSE_FALLBACK_DELAY_MS);
+    }, 1000);
   }
 
   async function postJsonWithRetry(url, payload) {
@@ -191,26 +232,11 @@
     }
 
     statusEl.className = "ok";
-    statusEl.textContent = "登录授权已完成！终端 / AI Agent 将在 1~2 秒内自动登录，正在返回 Perohub...";
+    statusEl.textContent = "登录授权已完成！终端 / AI Agent 将在 1~2 秒内自动登录。";
     receiptEl.hidden = true;
     copyBtn.hidden = true;
-    if (returnLink) returnLink.hidden = false;
-
-    try {
-      window.close();
-    } catch (_) {
-      // Browsers may block script-initiated close; fall through to redirect.
-    }
-
-    window.setTimeout(function () {
-      if (window.location.pathname === "/cli-auth/callback") {
-        try {
-          window.location.replace("/");
-        } catch (_) {
-          // Keep the completion card and return link visible if navigation is blocked.
-        }
-      }
-    }, RETURN_REDIRECT_DELAY_MS);
+    if (returnLink) returnLink.hidden = true;
+    startAutoCloseCountdown();
   })().catch(function (relayErr) {
     const codeTag = classifyRelayError(relayErr);
     showManualReceipt("自动回传未成功（诊断码：" + codeTag + "，可改用手动回执）。");
