@@ -10,19 +10,22 @@
     .card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 24px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
     h2 { margin-top: 0; font-size: 20px; }
     .ok { color: #065f46; font-weight: 500; }
+    .substatus { font-size: 14px; color: #374151; margin-top: 8px; line-height: 1.5; }
     code { display: block; padding: 12px; background: #f3f4f6; border-radius: 8px; word-break: break-all; font-size: 13px; margin: 14px 0; }
-    button, .return-link { display: inline-block; padding: 10px 16px; border: 0; border-radius: 8px; background: #111827; color: #fff; cursor: pointer; font-size: 14px; text-decoration: none; }
-    .return-link { margin-top: 8px; }
+    button { display: inline-block; padding: 10px 16px; border: 0; border-radius: 8px; background: #111827; color: #fff; cursor: pointer; font-size: 14px; }
+    .return-link { display: inline-block; margin-top: 10px; font-size: 13px; color: #2563eb; text-decoration: none; }
+    .return-link:hover { text-decoration: underline; }
     .hint { font-size: 13px; color: #4b5563; margin-top: 14px; line-height: 1.6; }
     .warn { font-size: 13px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 10px 12px; margin-top: 12px; line-height: 1.5; }
   </style>
-  <script src="/cli-auth/callback.js?v=2" defer></script>
+  <script src="/cli-auth/callback.js?v=3" defer></script>
 </head>
 <body>
   <div class="card">
     <h2>Perohub CLI 登录授权</h2>
     <p id="status">正在处理飞书一次性授权...</p>
-    <a id="returnLink" class="return-link" href="/" hidden>立即返回 Perohub</a>
+    <p id="substatus" class="substatus" hidden></p>
+    <a id="returnLink" class="return-link" href="/" hidden>打开 Perohub 首页</a>
     <code id="receipt" hidden></code>
     <button id="copyBtn" hidden type="button">一键复制一次性回执</button>
     <p class="warn">
