@@ -3,9 +3,11 @@
 // calls pero-user, and never reads or writes browser storage.
 // When state carries a relay token (r1.<relayId>.<nonce>), encrypts the
 // one-time authorization code end-to-end with the CLI's ephemeral P-256
-// public key and posts only ciphertext to same-origin /api/auth/cli-relay;
-// falls back to displaying the manual phcode_ receipt if relay is unavailable.
+// public key, posts only ciphertext to same-origin /api/auth/cli-relay, and
+// closes or returns directly to Perohub home; falls back to displaying the
+// manual phcode_ receipt with a non-sensitive diagnostic code if unavailable.
 (function () {
+  const RETURN_REDIRECT_DELAY_MS = 900;
   const params = new URLSearchParams(window.location.search);
   const code = (params.get("code") || "").trim();
   const state = (params.get("state") || "").trim();
@@ -17,6 +19,7 @@
   const statusEl = document.getElementById("status");
   const receiptEl = document.getElementById("receipt");
   const copyBtn = document.getElementById("copyBtn");
+  const returnLink = document.getElementById("returnLink");
   if (!statusEl || !receiptEl || !copyBtn) return;
 
   if (err) {
@@ -52,14 +55,27 @@
     return "phcode_" + bytesToB64url(bytes);
   }
 
+  function classifyRelayError(error) {
+    const msg = error && typeof error.message === "string" ? error.message : "";
+    if (/^relay_(?:key|submit)_(?:\d{3}|invalid)$/.test(msg)) {
+      return msg;
+    }
+    if (error && error.name === "TypeError") {
+      return "relay_network_error";
+    }
+    return "relay_crypto_error";
+  }
+
   function showManualReceipt(prefix) {
     const receipt = buildReceipt();
+    statusEl.className = "";
     statusEl.textContent =
       (prefix ? prefix + " " : "")
       + "请复制下方一次性回执并提交给 perohub-cli auth login --complete-stdin：";
     receiptEl.textContent = receipt;
     receiptEl.hidden = false;
     copyBtn.hidden = false;
+    if (returnLink) returnLink.hidden = true;
 
     copyBtn.onclick = async function () {
       try {
@@ -71,10 +87,45 @@
     };
   }
 
+  async function postJsonWithRetry(url, payload) {
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const res = await window.fetch(url, {
+          method: "POST",
+          credentials: "omit",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (attempt === 0 && (res.status >= 500 || res.status === 429)) {
+          await new Promise(function (resolve) { window.setTimeout(resolve, 250); });
+          continue;
+        }
+        return res;
+      } catch (fetchErr) {
+        lastError = fetchErr;
+        if (attempt === 0) {
+          await new Promise(function (resolve) { window.setTimeout(resolve, 250); });
+          continue;
+        }
+      }
+    }
+    throw lastError || new TypeError("relay_network_error");
+  }
+
   const relayMatch = /^r1\.([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{16,128})$/.exec(state);
   const subtle = window.crypto && window.crypto.subtle;
-  if (!relayMatch || !subtle || typeof window.fetch !== "function") {
-    showManualReceipt("授权成功！");
+  if (!relayMatch) {
+    showManualReceipt("授权成功！（当前链接未启用自动回传 [no_relay_state]，请确认 perohub-cli 已升级至 v0.1.4+）");
+    return;
+  }
+  if (!subtle) {
+    showManualReceipt("授权成功！（当前浏览器不支持 Web Crypto [no_webcrypto]，建议用系统浏览器打开）");
+    return;
+  }
+  if (typeof window.fetch !== "function") {
+    showManualReceipt("授权成功！（当前浏览器不支持自动回传 [no_fetch]）");
     return;
   }
 
@@ -83,13 +134,10 @@
   statusEl.textContent = "授权已接收，正在端到端加密回传至 Perohub CLI...";
 
   (async function completeRelay() {
-    const keyRes = await window.fetch("/api/auth/cli-relay/" + encodeURIComponent(relayId) + "/key", {
-      method: "POST",
-      credentials: "omit",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ nonce: nonce }),
-    });
+    const keyRes = await postJsonWithRetry(
+      "/api/auth/cli-relay/" + encodeURIComponent(relayId) + "/key",
+      { nonce: nonce },
+    );
     if (!keyRes.ok) {
       throw new Error("relay_key_" + keyRes.status);
     }
@@ -129,31 +177,42 @@
       plaintext,
     );
 
-    const submitRes = await window.fetch("/api/auth/cli-relay/" + encodeURIComponent(relayId) + "/submit", {
-      method: "POST",
-      credentials: "omit",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
+    const submitRes = await postJsonWithRetry(
+      "/api/auth/cli-relay/" + encodeURIComponent(relayId) + "/submit",
+      {
         nonce: nonce,
         ephPublicKey: bytesToB64url(ephPubRaw),
         iv: bytesToB64url(iv),
         ciphertext: bytesToB64url(new Uint8Array(cipherBuf)),
-      }),
-    });
+      },
+    );
     if (!submitRes.ok) {
       throw new Error("relay_submit_" + submitRes.status);
     }
 
-    statusEl.textContent = "登录授权已完成！终端 / AI Agent 将在 1~2 秒内自动登录，现在可以直接关闭此页面。";
+    statusEl.className = "ok";
+    statusEl.textContent = "登录授权已完成！终端 / AI Agent 将在 1~2 秒内自动登录，正在返回 Perohub...";
     receiptEl.hidden = true;
     copyBtn.hidden = true;
+    if (returnLink) returnLink.hidden = false;
+
     try {
       window.close();
     } catch (_) {
-      // Browsers may block script-initiated close; the completion message stays visible.
+      // Browsers may block script-initiated close; fall through to redirect.
     }
-  })().catch(function () {
-    showManualReceipt("自动回传未成功（可改用手动回执）。");
+
+    window.setTimeout(function () {
+      if (window.location.pathname === "/cli-auth/callback") {
+        try {
+          window.location.replace("/");
+        } catch (_) {
+          // Keep the completion card and return link visible if navigation is blocked.
+        }
+      }
+    }, RETURN_REDIRECT_DELAY_MS);
+  })().catch(function (relayErr) {
+    const codeTag = classifyRelayError(relayErr);
+    showManualReceipt("自动回传未成功（诊断码：" + codeTag + "，可改用手动回执）。");
   });
 })();

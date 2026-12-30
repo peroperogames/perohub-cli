@@ -39,13 +39,14 @@ type PendingRemoteState struct {
 
 // RemoteStartResult 返回给用户/Agent 的授权启动指引。
 type RemoteStartResult struct {
-	AuthURL           string `json:"authUrl"`
-	RemoteCallbackURL string `json:"remoteCallbackUrl"`
-	RelayEnabled      bool   `json:"relayEnabled"`
-	StateHint         string `json:"stateHint"`
-	ExpiresAt         string `json:"expiresAt"`
-	QRText            string `json:"qrText,omitempty"`
-	Instructions      string `json:"instructions"`
+	AuthURL             string `json:"authUrl"`
+	RemoteCallbackURL   string `json:"remoteCallbackUrl"`
+	RelayEnabled        bool   `json:"relayEnabled"`
+	RelayFallbackReason string `json:"relayFallbackReason,omitempty"`
+	StateHint           string `json:"stateHint"`
+	ExpiresAt           string `json:"expiresAt"`
+	QRText              string `json:"qrText,omitempty"`
+	Instructions        string `json:"instructions"`
 }
 
 // HandoffEnvelope 用于跨机安全导出/导入一个**全新独立**的 CLI 会话（绝不复用浏览器或本机已有会话）。
@@ -226,23 +227,29 @@ func (m *Manager) StartRemoteLoginWithOptions(ctx context.Context, profile confi
 	}
 
 	var (
-		state           string
-		relayID         string
-		relayOrigin     string
-		relayPollSecret string
-		relayPrivKeyB64 string
-		relayTTL        = PendingStateTTL
-		relayEnabled    bool
+		state               string
+		relayID             string
+		relayOrigin         string
+		relayPollSecret     string
+		relayPrivKeyB64     string
+		relayTTL            = PendingStateTTL
+		relayEnabled        bool
+		relayFallbackReason string
 	)
 	if allowRelay {
-		if privRaw, pubRaw, kErr := GenerateRelayKeyPair(); kErr == nil {
-			nonce, nErr := RandomState()
+		privRaw, pubRaw, kErr := GenerateRelayKeyPair()
+		if kErr != nil {
+			relayFallbackReason = "relay_keygen_failed"
+		} else {
+			// nonce 使用 16 字节（128-bit 熵，22 字符 base64url）让完整 state=r1.<relayId>.<nonce> 保持紧凑，
+			// pollSecret 仅通过 POST body 传输，继续保持 32 字节（256-bit 熵）。
+			nonce, nErr := RandomToken(16)
 			pollSecret, pErr := RandomState()
-			if nErr == nil && pErr == nil {
+			if nErr != nil || pErr != nil {
+				relayFallbackReason = "relay_entropy_failed"
+			} else {
 				origin := relayBaseOrigin(validatedCB, profile.HostWebOrigin)
-				createCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-				rid, expSec, rErr := m.CreateRelaySlot(createCtx, origin, pubRaw, nonce, pollSecret)
-				cancel()
+				rid, expSec, rErr := m.createRelaySlotWithRetry(ctx, origin, pubRaw, nonce, pollSecret)
 				if rErr == nil && rid != "" {
 					relayID = rid
 					relayOrigin = origin
@@ -253,6 +260,8 @@ func (m *Manager) StartRemoteLoginWithOptions(ctx context.Context, profile confi
 					if expSec > 0 && time.Duration(expSec)*time.Second < relayTTL {
 						relayTTL = time.Duration(expSec) * time.Second
 					}
+				} else {
+					relayFallbackReason = classifyRelayCreateError(rErr)
 				}
 			}
 		}
@@ -303,13 +312,14 @@ func (m *Manager) StartRemoteLoginWithOptions(ctx context.Context, profile confi
 		instructions = "请在浏览器或手机飞书打开授权链接并点击同意授权，随后运行 perohub-cli auth login --wait 即可全自动完成登录（无需复制回执）；若自动回传失败可改用 --complete-stdin 提交回执"
 	}
 	return &RemoteStartResult{
-		AuthURL:           authURL,
-		RemoteCallbackURL: validatedCB,
-		RelayEnabled:      relayEnabled,
-		StateHint:         hint,
-		ExpiresAt:         time.Unix(pending.ExpiresAt, 0).UTC().Format(time.RFC3339),
-		QRText:            qr,
-		Instructions:      instructions,
+		AuthURL:             authURL,
+		RemoteCallbackURL:   validatedCB,
+		RelayEnabled:        relayEnabled,
+		RelayFallbackReason: relayFallbackReason,
+		StateHint:           hint,
+		ExpiresAt:           time.Unix(pending.ExpiresAt, 0).UTC().Format(time.RFC3339),
+		QRText:              qr,
+		Instructions:        instructions,
 	}, nil
 }
 
@@ -571,11 +581,65 @@ func (m *Manager) ImportHandoff(ctx context.Context, profile config.Profile, raw
 	return cred, nil
 }
 
-// RandomState 生成 32 字节密码学随机 base64url 字符串。
-func RandomState() (string, error) {
-	b := make([]byte, 32)
+// createRelaySlotWithRetry 在创建加密中转槽时提供 8s 单次超时与 1 次瞬时故障重试，避免偶发抖动静默退回手动复制。
+func (m *Manager) createRelaySlotWithRetry(ctx context.Context, origin string, pubRaw []byte, nonce, pollSecret string) (string, int, error) {
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		createCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		rid, expSec, err := m.CreateRelaySlot(createCtx, origin, pubRaw, nonce, pollSecret)
+		cancel()
+		if err == nil && rid != "" {
+			return rid, expSec, nil
+		}
+		lastErr = err
+		var httpErr *relayHTTPError
+		if errors.As(err, &httpErr) && !httpErr.retryable() {
+			break
+		}
+		if ctx.Err() != nil || attempt == 1 {
+			break
+		}
+		timer := time.NewTimer(300 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return "", 0, ctx.Err()
+		case <-timer.C:
+		}
+	}
+	return "", 0, lastErr
+}
+
+func classifyRelayCreateError(err error) string {
+	if err == nil {
+		return "relay_create_empty_id"
+	}
+	var httpErr *relayHTTPError
+	if errors.As(err, &httpErr) {
+		return fmt.Sprintf("relay_create_http_%d", httpErr.status)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "relay_create_timeout"
+	}
+	if strings.Contains(err.Error(), "invalid response") {
+		return "relay_create_invalid_response"
+	}
+	return "relay_create_network_error"
+}
+
+// RandomToken 生成指定字节数的密码学随机 base64url 字符串。
+func RandomToken(numBytes int) (string, error) {
+	if numBytes <= 0 {
+		numBytes = 32
+	}
+	b := make([]byte, numBytes)
 	if _, err := io.ReadFull(rand.Reader, b); err != nil {
 		return "", errors.New("生成随机 state 失败")
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+// RandomState 生成 32 字节密码学随机 base64url 字符串。
+func RandomState() (string, error) {
+	return RandomToken(32)
 }
