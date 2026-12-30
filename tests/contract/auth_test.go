@@ -668,4 +668,65 @@ func TestAuthAutoRelayE2EEFlowAndFallback(t *testing.T) {
 	if gotCode != "feishu_real_webcrypto_code" || gotState != "r1.WebCryptoInteropSlot_0123456789a.nonce_webcrypto_test" {
 		t.Fatalf("unexpected WebCrypto interop result: code=%q state=%q", gotCode, gotState)
 	}
+
+	// 5. 瞬时 503 自动重试成功，且生成的 state 紧凑（<= 64 字符）
+	var transientCalls int
+	retrySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/api/auth/cli-relay" {
+			transientCalls++
+			if transientCalls == 1 {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(map[string]any{"relayId": "CompactRelayId_1234567", "expiresIn": 300})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer retrySrv.Close()
+
+	envRetry := setupTestEnv(t, retrySrv.URL, retrySrv.URL, retrySrv.URL, retrySrv.URL)
+	envRetry.httpClient = retrySrv.Client()
+	cRetry, outRetry, errRetry := envRetry.runCLI("", "auth", "login", "--no-wait", "--qr=false")
+	if cRetry != output.ExitOK {
+		t.Fatalf("retry relay login --no-wait failed: code=%d stderr=%s", cRetry, errRetry)
+	}
+	retryData := decodeMap(t, outRetry)["data"].(map[string]any)
+	if retryData["relayEnabled"] != true || transientCalls != 2 {
+		t.Fatalf("expected relay retry to succeed on 2nd attempt, got calls=%d data=%+v", transientCalls, retryData)
+	}
+	if _, hasReason := retryData["relayFallbackReason"]; hasReason {
+		t.Fatalf("expected no relayFallbackReason on success, got %+v", retryData)
+	}
+	retryURL := retryData["authUrl"].(string)
+	sIdx := strings.Index(retryURL, "state=")
+	if sIdx < 0 {
+		t.Fatalf("missing state in retry authUrl: %s", retryURL)
+	}
+	compactState := strings.SplitN(retryURL[sIdx+len("state="):], "&", 2)[0]
+	if !strings.HasPrefix(compactState, "r1.CompactRelayId_1234567.") || len(compactState) > 64 {
+		t.Fatalf("expected compact r1 state <= 64 chars, got len=%d state=%q", len(compactState), compactState)
+	}
+
+	// 6. 中转端点不可用（404）时优雅降级并透出非敏感 relayFallbackReason，不重试非瞬时 4xx
+	var notFoundCalls int
+	fallbackSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/api/auth/cli-relay" {
+			notFoundCalls++
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer fallbackSrv.Close()
+
+	envFallback := setupTestEnv(t, fallbackSrv.URL, fallbackSrv.URL, fallbackSrv.URL, fallbackSrv.URL)
+	envFallback.httpClient = fallbackSrv.Client()
+	cFallback, outFallback, errFallback := envFallback.runCLI("", "auth", "login", "--no-wait", "--qr=false")
+	if cFallback != output.ExitOK {
+		t.Fatalf("fallback relay login --no-wait failed: code=%d stderr=%s", cFallback, errFallback)
+	}
+	fbData := decodeMap(t, outFallback)["data"].(map[string]any)
+	if fbData["relayEnabled"] != false || fbData["relayFallbackReason"] != "relay_create_http_404" || notFoundCalls != 1 {
+		t.Fatalf("expected graceful fallback with relay_create_http_404 and 1 call, got calls=%d data=%+v", notFoundCalls, fbData)
+	}
 }

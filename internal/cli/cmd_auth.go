@@ -148,6 +148,9 @@ func newAuthLoginCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 				}, nil, nil)
 			}
 
+			if !startRes.RelayEnabled && !manualOnly && startRes.RelayFallbackReason != "" {
+				fmt.Fprintf(deps.Stderr, "提示：自动免复制登录中转槽创建失败（原因：%s），已降级为手动回执模式。\n", startRes.RelayFallbackReason)
+			}
 			fmt.Fprint(deps.Stderr, "完成飞书授权后，请复制回执页中的一次性回执（phcode_...）粘贴到此处并按回车：")
 			receiptLine, rErr := readReceiptLine(deps.Stdin)
 			if rErr != nil {
@@ -365,6 +368,9 @@ func newAuthHandoffExportCmd(deps Deps, flags *GlobalFlags) *cobra.Command {
 				// saveToStore=false：绝不落本机盘，保证远端独占该独立 sid
 				cred, err = rt.authMgr.WaitRelayLogin(waitCtx, profile, false)
 			} else {
+				if !manualOnly && startRes.RelayFallbackReason != "" {
+					fmt.Fprintf(deps.Stderr, "提示：自动免复制登录中转槽创建失败（原因：%s），已降级为手动回执模式。\n", startRes.RelayFallbackReason)
+				}
 				fmt.Fprint(deps.Stderr, "完成授权后，请复制回执页中的一次性回执（phcode_...）粘贴到此处并按回车：")
 				receiptLine, rErr := readReceiptLine(deps.Stdin)
 				if rErr != nil {

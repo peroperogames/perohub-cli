@@ -20,6 +20,8 @@ irm https://raw.githubusercontent.com/peroperogames/perohub-cli/main/scripts/ins
 
 ## 第 2 步 登录（全自动，零复制粘贴）
 
+先确认本机版本 `perohub-cli --version` 不低于 `0.1.4`（旧版会退回手动复制；若低于 `0.1.4`，请重新执行第 1 步一键安装命令完成升级）。
+
 Agent 运行以下命令发起授权（默认连接生产环境；如需登录测试环境请加 `--profile test`）：
 
 ```shell
@@ -31,8 +33,8 @@ perohub-cli auth login --no-wait
    ```shell
    perohub-cli auth login --wait
    ```
-   用户在飞书点完同意后，回调页会自动端到端加密回传授权码并关闭，CLI 在 1~2 秒内自动完成换票登录，无需用户复制粘贴任何内容。
-3. 仅当 `"relayEnabled": false` 或自动回传降级时，让用户复制页面上的 `phcode_...` 一次性回执，由 Agent 通过 stdin 完成换票（严禁复制浏览器 localStorage 里的 JWT）：
+   用户在飞书点完同意后，回调页会自动端到端加密回传授权码并直接关闭或返回 Perohub 首页，CLI 在 1~2 秒内自动完成换票登录，无需用户复制粘贴任何内容。
+3. 若输出中 `"relayEnabled": false`，先检查返回中的 `relayFallbackReason` 并确认网络/版本后重试；仅当自动回传确实不可用时，才让用户复制页面上的 `phcode_...` 一次性回执，由 Agent 通过 stdin 完成换票（严禁复制浏览器 localStorage 里的 JWT）：
    ```shell
    printf '%s' '<用户发回的 phcode_... 回执>' | perohub-cli auth login --complete-stdin
    ```

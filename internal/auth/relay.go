@@ -129,6 +129,18 @@ func relayBaseOrigin(callbackURL, hostOrigin string) string {
 	return ""
 }
 
+type relayHTTPError struct {
+	status int
+}
+
+func (e *relayHTTPError) Error() string {
+	return fmt.Sprintf("relay create HTTP %d", e.status)
+}
+
+func (e *relayHTTPError) retryable() bool {
+	return e.status >= 500 || e.status == http.StatusTooManyRequests
+}
+
 // CreateRelaySlot 在 Perohub 宿主创建短时端到端加密中转槽（仅上传临时公钥与 SHA-256 摘要，不经手任何 Token）。
 func (m *Manager) CreateRelaySlot(ctx context.Context, origin string, pubRaw []byte, nonce, pollSecret string) (string, int, error) {
 	endpoint := strings.TrimRight(origin, "/") + "/api/auth/cli-relay"
@@ -153,7 +165,7 @@ func (m *Manager) CreateRelaySlot(ctx context.Context, origin string, pubRaw []b
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16*1024))
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-		return "", 0, fmt.Errorf("relay create HTTP %d", resp.StatusCode)
+		return "", 0, &relayHTTPError{status: resp.StatusCode}
 	}
 	var out struct {
 		RelayID   string `json:"relayId"`
